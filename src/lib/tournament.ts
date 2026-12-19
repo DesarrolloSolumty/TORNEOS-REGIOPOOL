@@ -1,0 +1,513 @@
+import { Prisma, type Match, type Player, type Tournament } from "@prisma/client";
+import {
+  BYE,
+  blankState,
+  canEditResult,
+  clearResult,
+  createState,
+  generateBracket,
+  isBracketSize,
+  recordResult,
+  standings,
+  updateScores,
+  type BracketDefinition,
+  type BracketState,
+  type RuntimeMatch,
+} from "./bracket";
+import { prisma } from "./db";
+import { checkBracketNumber, playersMissingNumber } from "./bracket-number";
+import { newScoreToken } from "./tokens";
+
+export type TournamentBundle = {
+  tournament: Tournament & { players: Player[]; matches: Match[]; prizes: { id: string; position: number; amount: number | null }[] };
+  def: BracketDefinition;
+  state: BracketState;
+};
+
+function refOf(playerId: string | null, bye: boolean): string | null {
+  if (bye) return BYE;
+  return playerId;
+}
+
+function partsOf(ref: string | null): { playerId: string | null; bye: boolean } {
+  if (ref === BYE) return { playerId: null, bye: true };
+  return { playerId: ref, bye: false };
+}
+
+export function elapsedMs(
+  row: {
+    status: string;
+    durationMs: number | null;
+    timerAccumulatedMs: number;
+    timerRunning: boolean;
+    timerStartedAt: Date | null;
+  },
+  now = Date.now(),
+): number {
+  if (row.status === "done" && row.durationMs != null) return row.durationMs;
+  let ms = row.timerAccumulatedMs;
+  if (row.timerRunning && row.timerStartedAt) ms += now - row.timerStartedAt.getTime();
+  return Math.max(0, ms);
+}
+
+function runtimeFromRow(row: Match): RuntimeMatch {
+  const match: RuntimeMatch = {
+    players: [refOf(row.slot0PlayerId, row.slot0Bye), refOf(row.slot1PlayerId, row.slot1Bye)],
+    scores: [row.score0, row.score1],
+    winnerId: row.winnerBye ? BYE : row.winnerId,
+    auto: row.auto,
+    status: "pending",
+  };
+  if (match.winnerId) match.status = "complete";
+  else if (match.players[0] && match.players[1]) match.status = "ready";
+  return match;
+}
+
+export async function loadBundle(tournamentId: string): Promise<TournamentBundle | null> {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: {
+      players: { orderBy: { seed: "asc" } },
+      matches: true,
+      prizes: { orderBy: { position: "asc" } },
+    },
+  });
+  if (!tournament) return null;
+  if (!isBracketSize(tournament.bracketSize)) throw new Error("Tamaño de cuadro no válido.");
+  const def = generateBracket(tournament.bracketSize);
+  const state = blankState(def, tournament.resetFinal);
+  state.resetTriggered = tournament.resetTriggered;
+  state.championId = tournament.championId;
+  for (const row of tournament.matches) {
+    if (!state.matches[row.matchKey]) continue;
+    state.matches[row.matchKey] = runtimeFromRow(row);
+  }
+  return { tournament, def, state };
+}
+
+function matchData(nodeId: string, node: BracketDefinition["matches"][number], runtime: RuntimeMatch, row?: Match) {
+  const left = partsOf(runtime.players[0]);
+  const right = partsOf(runtime.players[1]);
+  const winner = partsOf(runtime.winnerId);
+  const base = {
+    slot0PlayerId: left.playerId,
+    slot0Bye: left.bye,
+    slot1PlayerId: right.playerId,
+    slot1Bye: right.bye,
+    auto: runtime.auto,
+    winnerId: runtime.status === "complete" ? winner.playerId : null,
+    winnerBye: runtime.status === "complete" ? winner.bye : false,
+  };
+
+  if (runtime.status === "complete") {
+    const finishing = !row || row.status !== "done";
+    const hadTimer = !!row && (row.timerRunning || row.timerAccumulatedMs > 0);
+    const duration = finishing ? (hadTimer && row ? elapsedMs(row) : null) : row?.durationMs ?? null;
+    return {
+      ...base,
+      score0: runtime.scores[0],
+      score1: runtime.scores[1],
+      status: "done" as const,
+      durationMs: duration,
+      finishedAt: finishing ? new Date() : row?.finishedAt ?? new Date(),
+      timerRunning: finishing ? false : row?.timerRunning ?? false,
+      timerStartedAt: finishing ? null : row?.timerStartedAt ?? null,
+      timerAccumulatedMs: finishing ? (duration ?? 0) : row?.timerAccumulatedMs ?? 0,
+      matchKey: nodeId,
+      side: node.side,
+      roundIndex: node.roundIndex,
+      roundCode: node.roundCode,
+      matchIndex: node.index,
+      label: node.label,
+      columnLabel: node.columnLabel,
+    };
+  }
+
+  const undone = row?.status === "done";
+  const timerOn = !!row && !undone && (row.timerRunning || row.timerAccumulatedMs > 0 || row.status === "live");
+  return {
+    ...base,
+    score0: undone ? null : row?.score0 ?? null,
+    score1: undone ? null : row?.score1 ?? null,
+    status: timerOn && runtime.status === "ready" ? "live" : runtime.status,
+    durationMs: undone ? null : row?.durationMs ?? null,
+    finishedAt: undone ? null : row?.finishedAt ?? null,
+    timerRunning: undone ? false : row?.timerRunning ?? false,
+    timerStartedAt: undone ? null : row?.timerStartedAt ?? null,
+    timerAccumulatedMs: undone ? 0 : row?.timerAccumulatedMs ?? 0,
+    tableNumber: row?.tableNumber ?? null,
+    matchKey: nodeId,
+    side: node.side,
+    roundIndex: node.roundIndex,
+    roundCode: node.roundCode,
+    matchIndex: node.index,
+    label: node.label,
+    columnLabel: node.columnLabel,
+  };
+}
+
+async function persist(bundle: TournamentBundle, before: BracketState, tx: Prisma.TransactionClient = prisma) {
+  const rows = new Map(bundle.tournament.matches.map((row) => [row.matchKey, row]));
+  for (const node of bundle.def.matches) {
+    const prev = before.matches[node.id];
+    const next = bundle.state.matches[node.id];
+    const row = rows.get(node.id);
+    if (!row || !prev || !next) continue;
+    const samePlayers = prev.players[0] === next.players[0] && prev.players[1] === next.players[1];
+    const sameWinner = prev.winnerId === next.winnerId && prev.status === next.status;
+    const sameScores = prev.scores[0] === next.scores[0] && prev.scores[1] === next.scores[1];
+    if (samePlayers && sameWinner && sameScores && prev.auto === next.auto) continue;
+    const data = matchData(node.id, node, next, row);
+    await tx.match.update({
+      where: { id: row.id },
+      data: {
+        slot0PlayerId: data.slot0PlayerId,
+        slot0Bye: data.slot0Bye,
+        slot1PlayerId: data.slot1PlayerId,
+        slot1Bye: data.slot1Bye,
+        score0: data.score0,
+        score1: data.score1,
+        winnerId: data.winnerId,
+        winnerBye: data.winnerBye,
+        auto: data.auto,
+        status: data.status,
+        durationMs: data.durationMs,
+        finishedAt: data.finishedAt,
+        timerRunning: data.timerRunning,
+        timerStartedAt: data.timerStartedAt,
+        timerAccumulatedMs: data.timerAccumulatedMs,
+      },
+    });
+  }
+  await tx.tournament.update({
+    where: { id: bundle.tournament.id },
+      data: {
+        championId: bundle.state.championId,
+        resetTriggered: bundle.state.resetTriggered,
+        status: bundle.state.championId ? "done" : "active",
+        revision: { increment: 1 },
+      },
+  });
+}
+
+function startedKeys(matches: Match[], except?: string): Set<string> {
+  const keys = new Set<string>();
+  for (const row of matches) {
+    if (row.matchKey === except || row.status === "done" || row.auto) continue;
+    if (row.timerRunning || row.timerAccumulatedMs > 0 || row.status === "live") keys.add(row.matchKey);
+  }
+  return keys;
+}
+
+function assertScores(raceTo: number, scores: [number, number], players: [string, string], winnerId: string) {
+  const [left, right] = scores;
+  if (!Number.isInteger(left) || !Number.isInteger(right) || left < 0 || right < 0 || left > 99 || right > 99) {
+    throw new Error("El marcador tiene que ser un entero entre 0 y 99.");
+  }
+  const leftReached = left >= raceTo;
+  const rightReached = right >= raceTo;
+  if (leftReached && !rightReached && winnerId !== players[0]) {
+    throw new Error("Quien llegó a la carrera es el ganador.");
+  }
+  if (rightReached && !leftReached && winnerId !== players[1]) {
+    throw new Error("Quien llegó a la carrera es el ganador.");
+  }
+  if (leftReached && rightReached && left !== right) {
+    const leader = left > right ? players[0] : players[1];
+    if (winnerId !== leader) throw new Error("Gana quien tiene más puntos.");
+  }
+}
+
+export async function createTournament(input: {
+  name: string;
+  date: string;
+  venue: string;
+  modality: string;
+  raceTo: number;
+  bracketSize: number;
+  resetFinal: boolean;
+}) {
+  if (!isBracketSize(input.bracketSize)) throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
+  return prisma.tournament.create({
+    data: {
+      name: input.name,
+      date: input.date,
+      venue: input.venue,
+      modality: input.modality,
+      raceTo: input.raceTo,
+      bracketSize: input.bracketSize,
+      resetFinal: input.resetFinal,
+      prizes: { create: Array.from({ length: 8 }, (_, index) => ({ position: index + 1 })) },
+    },
+  });
+}
+
+export async function updateTournamentDetails(
+  tournamentId: string,
+  input: { name: string; date: string; venue: string; modality: string; raceTo: number },
+) {
+  await prisma.tournament.update({ where: { id: tournamentId }, data: input });
+}
+
+export async function setBracketSize(tournamentId: string, bracketSize: number) {
+  if (!isBracketSize(bracketSize)) throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { _count: { select: { players: true } } },
+  });
+  if (!tournament) throw new Error("No está el torneo.");
+  if (tournament.status !== "draft") throw new Error("El cuadro ya está armado.");
+  if (tournament._count.players > bracketSize) throw new Error("Hay más jugadores que lugares en ese cuadro.");
+  const overflow = await prisma.player.findFirst({
+    where: { tournamentId, bracketNumber: { gt: bracketSize } },
+    orderBy: { bracketNumber: "asc" },
+  });
+  if (overflow?.bracketNumber) {
+    throw new Error(`El número ${overflow.bracketNumber} de ${overflow.name} no cabe en un cuadro de ${bracketSize}.`);
+  }
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { bracketSize } });
+}
+
+export async function setResetFinal(tournamentId: string, resetFinal: boolean) {
+  const bundle = await loadBundle(tournamentId);
+  if (!bundle) throw new Error("No está el torneo.");
+  if (bundle.state.matches.GF?.status === "complete") throw new Error("La final ya se jugó.");
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { resetFinal } });
+}
+
+function takenNumbers(players: { bracketNumber: number | null }[], except?: number | null) {
+  return players.map((player) => player.bracketNumber).filter((number): number is number => number != null && number !== except);
+}
+
+async function saveBracketNumber(
+  tournamentId: string,
+  size: number,
+  players: { bracketNumber: number | null }[],
+  bracketNumber: number | null,
+  except?: number | null,
+) {
+  if (bracketNumber == null) return null;
+  const message = checkBracketNumber(bracketNumber, size, takenNumbers(players, except), except);
+  if (message) throw new Error(message);
+  return bracketNumber;
+}
+
+export async function addPlayer(
+  tournamentId: string,
+  input: { name: string; nickname: string; phone: string; bracketNumber: number | null },
+) {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { players: true },
+  });
+  if (!tournament) throw new Error("No está el torneo.");
+  if (tournament.status !== "draft") throw new Error("Las inscripciones ya cerraron.");
+  if (tournament.players.length >= tournament.bracketSize) throw new Error("El cuadro ya está lleno.");
+  const bracketNumber = await saveBracketNumber(tournamentId, tournament.bracketSize, tournament.players, input.bracketNumber);
+  const seed = tournament.players.reduce((max, player) => Math.max(max, player.seed), 0) + 1;
+  try {
+    await prisma.player.create({
+      data: {
+        tournamentId,
+        name: input.name,
+        nickname: input.nickname || null,
+        phone: input.phone || null,
+        seed: bracketNumber ?? seed,
+        bracketNumber,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new Error(`El número ${input.bracketNumber} ya está ocupado.`);
+    }
+    throw error;
+  }
+}
+
+export async function updatePlayer(
+  tournamentId: string,
+  playerId: string,
+  input: { name: string; nickname: string; phone: string; bracketNumber?: number | null },
+) {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { players: true },
+  });
+  const player = tournament?.players.find((item) => item.id === playerId);
+  if (!tournament || !player) throw new Error("No está el jugador.");
+  const data: { name: string; nickname: string | null; phone: string | null; bracketNumber?: number | null; seed?: number } = {
+    name: input.name,
+    nickname: input.nickname || null,
+    phone: input.phone || null,
+  };
+  if (tournament.status === "draft" && input.bracketNumber !== undefined) {
+    data.bracketNumber = await saveBracketNumber(
+      tournamentId,
+      tournament.bracketSize,
+      tournament.players,
+      input.bracketNumber,
+      player.bracketNumber,
+    );
+    if (data.bracketNumber != null) data.seed = data.bracketNumber;
+  }
+  try {
+    await prisma.player.update({ where: { id: playerId }, data });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new Error(`El número ${input.bracketNumber} ya está ocupado.`);
+    }
+    throw error;
+  }
+}
+
+export async function removePlayer(tournamentId: string, playerId: string) {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
+  if (!tournament) throw new Error("No está el torneo.");
+  if (tournament.status !== "draft") throw new Error("Ya no se puede quitar jugadores.");
+  await prisma.player.delete({ where: { id: playerId } });
+}
+
+export async function startTournament(tournamentId: string) {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { players: { orderBy: { bracketNumber: "asc" } } },
+  });
+  if (!tournament) throw new Error("No está el torneo.");
+  if (tournament.status !== "draft") throw new Error("El torneo ya empezó.");
+  if (tournament.players.length < 2) throw new Error("Inscribe al menos 2 jugadores.");
+  if (!isBracketSize(tournament.bracketSize)) throw new Error("Tamaño de cuadro no válido.");
+  if (tournament.players.length > tournament.bracketSize) throw new Error("Hay más jugadores que el cuadro.");
+  const missing = playersMissingNumber(tournament.players);
+  if (missing.length) throw new Error(`Falta el número en el bracket de: ${missing.join(", ")}.`);
+  const lines: Array<string | null> = Array.from({ length: tournament.bracketSize }, () => null);
+  for (const player of tournament.players) {
+    const number = player.bracketNumber;
+    if (number == null) continue;
+    const message = checkBracketNumber(number, tournament.bracketSize, []);
+    if (message) throw new Error(`${player.name}: ${message}`);
+    if (lines[number - 1]) throw new Error(`El número ${number} ya está ocupado.`);
+    lines[number - 1] = player.id;
+  }
+  const def = generateBracket(tournament.bracketSize);
+  const state = createState(def, lines, tournament.resetFinal);
+  await prisma.$transaction(async (tx) => {
+    await tx.match.createMany({
+      data: def.matches.map((node) => {
+        const data = matchData(node.id, node, state.matches[node.id]);
+        return { tournamentId, scoreToken: newScoreToken(), ...data };
+      }),
+    });
+    await tx.tournament.update({ where: { id: tournamentId }, data: { status: "active" } });
+  });
+}
+
+export async function saveResult(
+  tournamentId: string,
+  matchKey: string,
+  winnerId: string,
+  scores: [number, number],
+  tableNumber: string | null,
+) {
+  const bundle = await loadBundle(tournamentId);
+  if (!bundle) throw new Error("No está el torneo.");
+  if (bundle.tournament.status === "draft") throw new Error("El torneo todavía no empieza.");
+  const match = bundle.state.matches[matchKey];
+  if (!match) throw new Error("No está el partido.");
+  const players = match.players;
+  if (!players[0] || !players[1] || players[0] === BYE || players[1] === BYE) {
+    throw new Error("Ese partido no se captura a mano.");
+  }
+  assertScores(bundle.tournament.raceTo, scores, [players[0], players[1]], winnerId);
+  const before = structuredClone(bundle.state);
+  if (match.status === "complete") {
+    if (match.winnerId === winnerId) {
+      updateScores(bundle.state, matchKey, scores);
+    } else {
+      const check = canEditResult(bundle.def, bundle.state, matchKey, startedKeys(bundle.tournament.matches, matchKey));
+      if (!check.ok) throw new Error(check.reason ?? "No se puede cambiar el ganador.");
+      clearResult(bundle.def, bundle.state, matchKey, startedKeys(bundle.tournament.matches, matchKey));
+      recordResult(bundle.def, bundle.state, matchKey, winnerId, scores);
+    }
+  } else {
+    recordResult(bundle.def, bundle.state, matchKey, winnerId, scores);
+  }
+  await prisma.$transaction(async (tx) => {
+    await persist(bundle, before, tx);
+    if (tableNumber != null) {
+      await tx.match.updateMany({
+        where: { tournamentId, matchKey },
+        data: { tableNumber: tableNumber || null },
+      });
+    }
+  });
+}
+
+export async function correctability(tournamentId: string, matchKey: string): Promise<{ ok: boolean; reason?: string }> {
+  const bundle = await loadBundle(tournamentId);
+  if (!bundle) return { ok: false, reason: "No está el torneo." };
+  return canEditResult(bundle.def, bundle.state, matchKey, startedKeys(bundle.tournament.matches, matchKey));
+}
+
+export async function setTable(tournamentId: string, matchKey: string, tableNumber: string) {
+  await prisma.match.updateMany({
+    where: { tournamentId, matchKey, auto: false },
+    data: { tableNumber: tableNumber.trim() || null },
+  });
+}
+
+export async function startTimer(tournamentId: string, matchKey: string) {
+  const row = await prisma.match.findFirst({ where: { tournamentId, matchKey } });
+  if (!row || row.auto || row.status === "done") throw new Error("Ese partido no se puede cronometrar.");
+  if (!row.slot0PlayerId || !row.slot1PlayerId || row.slot0Bye || row.slot1Bye) {
+    throw new Error("Todavía no están los dos jugadores.");
+  }
+  if (row.timerRunning) return;
+  await prisma.match.update({
+    where: { id: row.id },
+    data: { timerRunning: true, timerStartedAt: new Date(), status: "live" },
+  });
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
+}
+
+export async function pauseTimer(tournamentId: string, matchKey: string) {
+  const row = await prisma.match.findFirst({ where: { tournamentId, matchKey } });
+  if (!row?.timerRunning || !row.timerStartedAt) return;
+  const extra = Date.now() - row.timerStartedAt.getTime();
+  await prisma.match.update({
+    where: { id: row.id },
+    data: {
+      timerRunning: false,
+      timerStartedAt: null,
+      timerAccumulatedMs: row.timerAccumulatedMs + Math.max(0, extra),
+      status: "live",
+    },
+  });
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
+}
+
+export async function updatePurse(
+  tournamentId: string,
+  input: { bolsaGarantizada: number | null; entradas: number | null; bolsaAcumulada: number | null },
+) {
+  await prisma.tournament.update({ where: { id: tournamentId }, data: input });
+}
+
+export async function updatePrizes(tournamentId: string, amounts: Array<number | null>) {
+  await prisma.$transaction(
+    amounts.slice(0, 8).map((amount, index) =>
+      prisma.prize.upsert({
+        where: { tournamentId_position: { tournamentId, position: index + 1 } },
+        update: { amount },
+        create: { tournamentId, position: index + 1, amount },
+      }),
+    ),
+  );
+}
+
+export function placementRows(bundle: TournamentBundle) {
+  return standings(
+    bundle.def,
+    bundle.state,
+    bundle.tournament.players.map((player) => player.id),
+  );
+}

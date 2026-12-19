@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { MatchWall } from "@/components/match-wall";
+import { formatClock, displayName } from "@/lib/bracket/format";
+import { formatDate, modalityLabel } from "@/lib/catalog";
+import { presentTournament } from "@/lib/present";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const view = await presentTournament(id);
+  return { title: view?.bundle.tournament.name ?? "Torneo" };
+}
+
+export default async function DashboardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  const view = await presentTournament(id);
+  if (!view) notFound();
+  const tournament = view.bundle.tournament;
+  if (tournament.status === "draft") {
+    return (
+      <main>
+        <h1 className="font-display text-4xl font-semibold">Todavía no empieza</h1>
+        <p className="mt-2 text-lg text-muted">Primero anota a los jugadores y arranca el cuadro.</p>
+        <Link href={`/torneos/${id}/jugadores`} className="mt-4 inline-flex rounded-full bg-felt px-5 py-2.5 font-semibold text-white">
+          Ir a jugadores
+        </Link>
+      </main>
+    );
+  }
+  const champion = tournament.players.find((player) => player.id === tournament.championId);
+
+  return (
+    <main>
+      <AutoRefresh />
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted xl:text-base">
+            {formatDate(tournament.date)}
+            {tournament.venue ? ` · ${tournament.venue}` : ""} · {modalityLabel(tournament.modality)} · carrera a {tournament.raceTo}
+          </p>
+          <h1 className="font-display text-4xl font-semibold xl:text-5xl">Tablero</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {[
+            ["En curso", String(view.live.length)],
+            ["Listos", String(view.ready.length)],
+            ["Jugados", String(view.done.length)],
+            ["Promedio", view.averageMs == null ? "—" : formatClock(view.averageMs)],
+          ].map(([label, value]) => (
+            <p key={label} className="rounded-2xl border border-line bg-card px-4 py-2">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</span>
+              <span className="font-display text-3xl font-semibold tabular">{value}</span>
+            </p>
+          ))}
+          <Link href={`/torneos/${id}/pantalla`} className="rounded-full bg-felt px-5 py-3 font-semibold text-white hover:bg-felt-dark">
+            Pantalla
+          </Link>
+        </div>
+      </header>
+      {champion ? (
+        <p className="mb-4 rounded-3xl bg-felt px-5 py-3 font-display text-3xl font-semibold text-white">Campeón: {displayName(champion)}</p>
+      ) : null}
+      {query.error ? <p className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
+      <MatchWall
+        live={view.live}
+        ready={view.ready}
+        done={view.done}
+        byes={view.byes}
+        standings={view.standings}
+        datosHref={`/torneos/${id}/datos`}
+      />
+    </main>
+  );
+}

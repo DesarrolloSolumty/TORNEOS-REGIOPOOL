@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Tournament {
+  id               String   @id @default(cuid())
+  name             String
+  date             String
+  venue            String   @default("")
+  modality         String
+  raceTo           Int
+  bracketSize      Int
+  resetFinal       Boolean  @default(false)
+  resetTriggered   Boolean  @default(false)
+  bolsaGarantizada Int?
+  entradas         Int?
+  bolsaAcumulada   Int?
+  status           String   @default("draft")
+  revision         Int      @default(0)
+  championId       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  players          Player[]
+  matches          Match[]
+  prizes           Prize[]
+}
+
+model Player {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  name         String
+  nickname     String?
+  phone         String?
+  seed          Int
+  bracketNumber Int?
+  createdAt     DateTime  @default(now())
+
+  @@unique([tournamentId, bracketNumber])
+  @@index([tournamentId])
+}
+
+model Match {
+  id                 String     @id @default(cuid())
+  tournamentId       String
+  tournament         Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  matchKey           String
+  side               String
+  roundIndex         Int
+  roundCode          String
+  matchIndex         Int
+  label              String
+  columnLabel        String
+  scoreToken         String   @unique
+  slot0PlayerId      String?
+  slot0Bye           Boolean    @default(false)
+  slot1PlayerId      String?
+  slot1Bye           Boolean    @default(false)
+  score0             Int?
+  score1             Int?
+  winnerId           String?
+  winnerBye          Boolean    @default(false)
+  auto               Boolean    @default(false)
+  status             String     @default("pending")
+  tableNumber        String?
+  timerStartedAt     DateTime?
+  timerAccumulatedMs Int        @default(0)
+  timerRunning       Boolean    @default(false)
+  durationMs         Int?
+  finishedAt         DateTime?
+
+  @@unique([tournamentId, matchKey])
+  @@index([tournamentId])
+}
+
+model Prize {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  position     Int
+  amount       Int?
+
+  @@unique([tournamentId, position])
+}

@@ -1,0 +1,48 @@
+{
+  "name": "regio-pool-torneos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cuadros de doble eliminación para torneos de billar. App local, aparte de Regio Pool.",
+  "scripts": {
+    "dev": "node scripts/ensure-env.mjs && next dev --hostname 0.0.0.0 --port 43124",
+    "build": "node scripts/ensure-env.mjs && next build",
+    "start": "node scripts/start.mjs",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "db:migrate": "node scripts/ensure-env.mjs && prisma migrate deploy",
+    "db:push": "node scripts/ensure-env.mjs && prisma db push",
+    "db:seed": "node scripts/ensure-env.mjs && prisma db seed",
+    "postinstall": "node scripts/prisma-generate.mjs"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "lucide-react": "1.91.0",
+    "next": "16.5.1",
+    "prisma": "6.19.3",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.3",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "vitest": "5.1.2"
+  }
+}

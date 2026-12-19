@@ -1,0 +1,272 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { adminGateEnabled, adminCookie, adminCookieValue, cookieMatches } from "@/lib/admin";
+import { cookies } from "next/headers";
+import { MODALITIES, parseMoney, type ModalityId } from "@/lib/catalog";
+import {
+  addPlayer,
+  createTournament,
+  pauseTimer,
+  removePlayer,
+  saveResult,
+  setBracketSize,
+  setResetFinal,
+  setTable,
+  startTimer,
+  startTournament,
+  updatePlayer,
+  updatePrizes,
+  updatePurse,
+  updateTournamentDetails,
+} from "@/lib/tournament";
+
+export type ActionState = { ok: true; message?: string } | { ok: false; message: string };
+
+function refresh(tournamentId?: string) {
+  revalidatePath("/");
+  if (!tournamentId) return;
+  revalidatePath(`/torneos/${tournamentId}`);
+  revalidatePath(`/torneos/${tournamentId}/bracket`);
+  revalidatePath(`/torneos/${tournamentId}/jugadores`);
+}
+
+function text(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function fail(error: unknown): ActionState {
+  return { ok: false, message: error instanceof Error ? error.message : "No se pudo guardar." };
+}
+
+async function assertAdmin() {
+  if (!adminGateEnabled()) return;
+  const expected = await adminCookieValue();
+  const jar = await cookies();
+  if (!cookieMatches(jar.get(adminCookie)?.value, expected)) redirect("/acceso");
+}
+
+export async function createTournamentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await assertAdmin();
+
+  const name = text(formData, "name");
+  const date = text(formData, "date");
+  const venue = text(formData, "venue");
+  const modality = text(formData, "modality");
+  const raceTo = Number(text(formData, "raceTo"));
+  const bracketSize = Number(text(formData, "bracketSize"));
+  const resetFinal = formData.get("resetFinal") === "on";
+  if (name.length < 2) return { ok: false, message: "Ponle nombre al torneo." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Elige la fecha." };
+  if (!MODALITIES.some((item) => item.id === modality)) return { ok: false, message: "Elige la modalidad." };
+  if (!Number.isInteger(raceTo) || raceTo < 1 || raceTo > 99) return { ok: false, message: "La carrera tiene que ser de 1 a 99." };
+  let tournament: { id: string };
+  try {
+    tournament = await createTournament({
+      name,
+      date,
+      venue,
+      modality: modality as ModalityId,
+      raceTo,
+      bracketSize,
+      resetFinal,
+    });
+  } catch (error) {
+    return fail(error);
+  }
+  refresh();
+  redirect(`/torneos/${tournament.id}/jugadores`);
+}
+
+export async function addPlayerAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  const name = text(formData, "name");
+  if (name.length < 2) return { ok: false, message: "Escribe el nombre del jugador." };
+  try {
+    const rawNumber = text(formData, "bracketNumber");
+    const bracketNumber = rawNumber === "" ? null : Number(rawNumber);
+    await addPlayer(tournamentId, {
+      name,
+      nickname: text(formData, "nickname"),
+      phone: text(formData, "phone"),
+      bracketNumber,
+    });
+    refresh(tournamentId);
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function updatePlayerAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    const rawNumber = text(formData, "bracketNumber");
+    await updatePlayer(tournamentId, text(formData, "playerId"), {
+      name: text(formData, "name"),
+      nickname: text(formData, "nickname"),
+      phone: text(formData, "phone"),
+      bracketNumber: rawNumber === "" ? null : Number(rawNumber),
+    });
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}/jugadores?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+}
+
+export async function removePlayerAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  await removePlayer(tournamentId, text(formData, "playerId"));
+  refresh(tournamentId);
+}
+
+export async function startTournamentAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    await startTournament(tournamentId);
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}/jugadores?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+  redirect(`/torneos/${tournamentId}`);
+}
+
+export async function setBracketSizeAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    await setBracketSize(tournamentId, Number(text(formData, "bracketSize")));
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}/jugadores?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+}
+
+export async function setResetAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    await setResetFinal(tournamentId, formData.get("resetFinal") === "on");
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+}
+
+export async function saveResultAction(input: {
+  tournamentId: string;
+  matchKey: string;
+  winnerId: string;
+  score0: number;
+  score1: number;
+  tableNumber: string;
+}): Promise<ActionState> {
+  await assertAdmin();
+
+  try {
+    await saveResult(input.tournamentId, input.matchKey, input.winnerId, [input.score0, input.score1], input.tableNumber);
+    refresh(input.tournamentId);
+    revalidatePath(`/torneos/${input.tournamentId}/partidos/${input.matchKey}`);
+    return { ok: true, message: "Resultado guardado." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setTableAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  await setTable(tournamentId, text(formData, "matchKey"), text(formData, "tableNumber"));
+  refresh(tournamentId);
+  revalidatePath(`/torneos/${tournamentId}/partidos/${text(formData, "matchKey")}`);
+}
+
+export async function startTimerAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  const matchKey = text(formData, "matchKey");
+  try {
+    await startTimer(tournamentId, matchKey);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}/partidos/${matchKey}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+  refresh(tournamentId);
+  revalidatePath(`/torneos/${tournamentId}/partidos/${matchKey}`);
+}
+
+export async function pauseTimerAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  const matchKey = text(formData, "matchKey");
+  await pauseTimer(tournamentId, matchKey);
+  refresh(tournamentId);
+  revalidatePath(`/torneos/${tournamentId}/partidos/${matchKey}`);
+}
+
+export async function updatePurseAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    await updatePurse(tournamentId, {
+      bolsaGarantizada: parseMoney(formData.get("bolsaGarantizada")),
+      entradas: parseMoney(formData.get("entradas")),
+      bolsaAcumulada: parseMoney(formData.get("bolsaAcumulada")),
+    });
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+}
+
+export async function updatePrizesAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    const amounts = Array.from({ length: 8 }, (_, index) => parseMoney(formData.get(`prize${index + 1}`)));
+    await updatePrizes(tournamentId, amounts);
+    refresh(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+}
+
+export async function updateDetailsAction(formData: FormData) {
+  await assertAdmin();
+
+  const tournamentId = text(formData, "tournamentId");
+  const name = text(formData, "name");
+  const raceTo = Number(text(formData, "raceTo"));
+  const requested = text(formData, "returnTo");
+  const back = requested.startsWith(`/torneos/${tournamentId}`) ? requested : `/torneos/${tournamentId}/jugadores`;
+  if (name.length < 2) {
+    redirect(`${back}?error=${encodeURIComponent("Ponle nombre al torneo.")}`);
+  }
+  if (!Number.isInteger(raceTo) || raceTo < 1 || raceTo > 99) {
+    redirect(`${back}?error=${encodeURIComponent("La carrera tiene que ser de 1 a 99.")}`);
+  }
+  await updateTournamentDetails(tournamentId, {
+    name,
+    date: text(formData, "date"),
+    venue: text(formData, "venue"),
+    modality: text(formData, "modality"),
+    raceTo,
+  });
+  refresh(tournamentId);
+}

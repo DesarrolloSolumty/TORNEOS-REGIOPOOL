@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/* Verde de casa de apuestas: #147B45 en claro y un verde más vivo en oscuro. */
+:root {
+  --rp-cloth: #f3f7f4;
+  --rp-ink: #102117;
+  --rp-felt: #147b45;
+  --rp-felt-dark: #0e6b38;
+  --rp-felt-deep: #083524;
+  --rp-pine: #0e6b38;
+  --rp-gold: #a56b12;
+  --rp-gold-soft: #f4ecd8;
+  --rp-card: #ffffff;
+  --rp-surface: #ffffff;
+  --rp-muted: #5c6d64;
+  --rp-line: #d5e3db;
+  --rp-danger: #9d2c2c;
+  --rp-danger-solid: #9d2c2c;
+  --rp-danger-soft: #fdecec;
+  --rp-ok-soft: #e5f6ec;
+  --rp-warn-soft: #f8edd4;
+  --rp-inverse: #102117;
+  --rp-inverse-fg: #ffffff;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --rp-cloth: #0c110f;
+  --rp-ink: #f3f7f4;
+  --rp-felt: #1a9d5c;
+  --rp-felt-dark: #147b45;
+  --rp-felt-deep: #06281c;
+  --rp-pine: #0e6b38;
+  --rp-gold: #e0c27a;
+  --rp-gold-soft: #2c2616;
+  --rp-card: #161e1b;
+  --rp-surface: #1c2622;
+  --rp-muted: #a3b5ac;
+  --rp-line: #2c3b34;
+  --rp-danger: #ffb4ab;
+  --rp-danger-solid: #b42318;
+  --rp-danger-soft: #3a1e1c;
+  --rp-ok-soft: #143228;
+  --rp-warn-soft: #3a2e16;
+  --rp-inverse: #147b45;
+  --rp-inverse-fg: #ffffff;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), Georgia, serif;
+  --color-cloth: var(--rp-cloth);
+  --color-ink: var(--rp-ink);
+  --color-felt: var(--rp-felt);
+  --color-felt-dark: var(--rp-felt-dark);
+  --color-felt-deep: var(--rp-felt-deep);
+  --color-pine: var(--rp-pine);
+  --color-gold: var(--rp-gold);
+  --color-gold-soft: var(--rp-gold-soft);
+  --color-card: var(--rp-card);
+  --color-surface: var(--rp-surface);
+  --color-muted: var(--rp-muted);
+  --color-line: var(--rp-line);
+  --color-danger: var(--rp-danger);
+  --color-danger-solid: var(--rp-danger-solid);
+  --color-danger-soft: var(--rp-danger-soft);
+  --color-ok-soft: var(--rp-ok-soft);
+  --color-warn-soft: var(--rp-warn-soft);
+  --color-inverse: var(--rp-inverse);
+  --color-inverse-fg: var(--rp-inverse-fg);
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--rp-cloth);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 0% -10%, color-mix(in srgb, var(--rp-felt) 16%, transparent), transparent 55%),
+    radial-gradient(ellipse 45% 30% at 100% 0%, color-mix(in srgb, var(--rp-felt) 10%, transparent), transparent 50%);
+  background-attachment: fixed;
+  color: var(--rp-ink);
+  font-family: var(--font-sans);
+  min-height: 100%;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--rp-felt) 28%, transparent);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rp-felt);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.live-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.live-grid.fill {
+  height: 100%;
+  grid-auto-rows: 1fr;
+}

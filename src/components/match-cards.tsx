@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { LiveClock } from "@/components/live-clock";
+import { openQr } from "@/components/qr-overlay";
+import { formatClock } from "@/lib/bracket/format";
+import { cx } from "@/lib/cx";
+import type { MatchCardView } from "@/lib/view";
+
+function playerClass(winner: boolean, muted: boolean) {
+  return cx("min-w-0 truncate", winner && "font-semibold text-felt", muted && "italic text-muted");
+}
+
+export function VerQrButton({ match, compact = false }: { match: MatchCardView; compact?: boolean }) {
+  if (!match.qrDataUrl) return null;
+  return (
+    <button
+      type="button"
+      className={cx("shrink-0 rounded-full border border-line bg-card font-semibold hover:border-felt", compact ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm")}
+      onClick={() => openQr(match)}
+    >
+      Ver QR
+    </button>
+  );
+}
+
+export function MatchCard({
+  match,
+  large = false,
+  quiet = false,
+  fitCell = false,
+}: {
+  match: MatchCardView;
+  large?: boolean;
+  quiet?: boolean;
+  fitCell?: boolean;
+}) {
+  const live = match.status === "live";
+  return (
+    <article
+      className={cx(
+        "flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border bg-card shadow-sm",
+        fitCell ? "p-2" : large ? "p-5 xl:p-6" : "p-4",
+        live && "border-felt ring-2 ring-felt/30",
+        match.status === "ready" && "border-gold/40",
+        match.status === "done" && "border-line",
+        match.status === "pending" && "border-line",
+      )}
+    >
+      <div className="flex shrink-0 items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-felt">{match.columnLabel}</p>
+          <h3 className={cx("truncate font-display font-semibold", fitCell ? "text-[clamp(1rem,2.4vh,1.7rem)]" : large ? "text-3xl" : "text-xl")}>{match.label}</h3>
+          {match.tableNumber ? <p className={cx("truncate text-muted", fitCell ? "text-xs" : large ? "text-lg" : "text-sm")}>Mesa {match.tableNumber}</p> : null}
+        </div>
+        <VerQrButton match={match} compact={fitCell} />
+        {live && match.timer ? (
+          <div className="shrink-0 text-right">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-felt">
+              {match.timer.running ? "En curso" : "En pausa"}
+            </p>
+            <LiveClock
+              elapsedMs={match.timer.elapsedMs}
+              running={match.timer.running}
+              className={fitCell ? "text-[clamp(1rem,3vh,2rem)] text-ink" : large ? "text-5xl text-ink xl:text-6xl" : "text-3xl text-ink"}
+            />
+          </div>
+        ) : match.durationMs != null ? (
+          <p className="font-display text-lg tabular text-muted">{formatClock(match.durationMs)}</p>
+        ) : (
+          <span className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", match.status === "ready" ? "bg-warn-soft text-gold" : "bg-surface text-muted")}>
+            {match.status === "ready" ? "Listo" : "Espera"}
+          </span>
+        )}
+      </div>
+      <ul className={cx(fitCell ? "mt-1 space-y-0.5" : large ? "mt-4 space-y-3" : "mt-4 space-y-2")}>
+        {match.players.map((player, index) => (
+          <li key={index} className="flex items-baseline justify-between gap-3">
+            <span className={cx(playerClass(player.winner, player.bye || player.pending), fitCell ? "font-display text-[clamp(1rem,2.8vh,2rem)]" : large ? "font-display text-4xl xl:text-5xl" : "font-display text-2xl")}>
+              {player.name}
+            </span>
+            <span className={cx("font-display tabular", fitCell ? "text-[clamp(1.4rem,4.5vh,3rem)]" : large ? "text-6xl xl:text-7xl" : "text-4xl", player.winner && "text-felt")}>
+              {player.score == null ? "–" : player.score}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {quiet || fitCell ? null : (
+        <Link href={match.href} className="mt-5 inline-flex w-fit rounded-full bg-felt px-4 py-2 text-sm font-semibold text-white hover:bg-felt-dark">
+          Abrir partido
+        </Link>
+      )}
+    </article>
+  );
+}
+
+export function DoneChip({ match }: { match: MatchCardView }) {
+  const winner = match.players.find((player) => player.winner) ?? match.players[0];
+  const loser = match.players.find((player) => player !== winner);
+  return (
+    <Link href={match.href} className="block rounded-2xl border border-line bg-card px-3 py-2.5 hover:border-felt/50">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-display text-sm font-semibold text-felt">{match.label}</span>
+        <span className="font-display text-sm tabular text-muted">{match.durationMs != null ? formatClock(match.durationMs) : ""}</span>
+      </span>
+      <span className="mt-1 flex items-baseline justify-between gap-2">
+        <span className="truncate font-display text-lg font-semibold">{winner?.name}</span>
+        <span className="font-display text-2xl tabular text-felt">{winner?.score ?? "–"}</span>
+      </span>
+      <span className="flex items-baseline justify-between gap-2 text-muted">
+        <span className="truncate text-sm">{loser?.name}</span>
+        <span className="font-display text-lg tabular">{loser?.score ?? "–"}</span>
+      </span>
+    </Link>
+  );
+}
+
