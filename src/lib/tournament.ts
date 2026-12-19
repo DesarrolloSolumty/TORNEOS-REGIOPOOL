@@ -511,3 +511,7 @@ export function placementRows(bundle: TournamentBundle) {
     bundle.tournament.players.map((player) => player.id),
   );
 }
+
+export async function deleteTournament(tournamentId: string) {
+  await prisma.tournament.delete({ where: { id: tournamentId } });
+}

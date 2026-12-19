@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -10,8 +11,8 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const view = await presentTournament(id);
-  return { title: view?.bundle.tournament.name ?? "Torneo" };
+  const tournament = await prisma.tournament.findUnique({ where: { id }, select: { name: true } });
+  return { title: tournament?.name ?? "Torneo" };
 }
 
 export default async function DashboardPage({

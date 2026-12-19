@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { TvStage } from "@/components/tv-stage";
 import { presentTournament } from "@/lib/present";
@@ -6,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const view = await presentTournament(id);
-  return { title: view ? `Pantalla · ${view.bundle.tournament.name}` : "Pantalla" };
+  const tournament = await prisma.tournament.findUnique({ where: { id }, select: { name: true } });
+  return { title: tournament ? `Pantalla · ${tournament.name}` : "Pantalla" };
 }
 
 export default async function PantallaPage({

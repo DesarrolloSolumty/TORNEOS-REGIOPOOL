@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { setResetAction, updateDetailsAction } from "@/app/actions";
 import { PurseForm, ResultsTable, StandingsList } from "@/components/standings-panel";
@@ -11,8 +12,8 @@ const inputClass = "w-full rounded-xl border border-line bg-card px-3 py-2 outli
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const view = await presentTournament(id);
-  return { title: view ? `Datos · ${view.bundle.tournament.name}` : "Datos" };
+  const tournament = await prisma.tournament.findUnique({ where: { id }, select: { name: true } });
+  return { title: tournament ? `Datos · ${tournament.name}` : "Datos" };
 }
 
 export default async function DatosPage({

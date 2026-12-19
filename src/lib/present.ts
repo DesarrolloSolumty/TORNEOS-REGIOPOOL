@@ -65,6 +65,21 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
   });
 }
 
+const qrCache = new Map<string, string>();
+
+export async function qrDataUrl(url: string): Promise<string> {
+  const cached = qrCache.get(url);
+  if (cached) return cached;
+  const svg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  if (qrCache.size >= 500) {
+    const firstKey = qrCache.keys().next().value;
+    if (firstKey) qrCache.delete(firstKey);
+  }
+  qrCache.set(url, dataUrl);
+  return dataUrl;
+}
+
 async function attachQr(cards: MatchCardView[], rows: Map<string, { scoreToken: string | null }>) {
   await Promise.all(
     cards.map(async (card) => {
@@ -73,7 +88,7 @@ async function attachQr(cards: MatchCardView[], rows: Map<string, { scoreToken: 
       if (!token) return;
       const url = scorerUrl(token);
       card.scorerUrl = url;
-      card.qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 640, errorCorrectionLevel: "M" });
+      card.qrDataUrl = await qrDataUrl(url);
     }),
   );
 }

@@ -1,4 +1,4 @@
-import QRCode from "qrcode";
+import { qrDataUrl } from "@/lib/present";
 import { notFound } from "next/navigation";
 import { displayName } from "@/lib/bracket/format";
 import { scorerUrl } from "@/lib/lan";
@@ -19,7 +19,7 @@ export default async function QrsPage({ params }: { params: Promise<{ id: string
       .filter((match) => !match.auto && match.scoreToken)
       .map(async (match) => ({
         match,
-        qr: await QRCode.toDataURL(scorerUrl(match.scoreToken), { margin: 1, width: 280 }),
+        qr: await qrDataUrl(scorerUrl(match.scoreToken)),
       })),
   );
 

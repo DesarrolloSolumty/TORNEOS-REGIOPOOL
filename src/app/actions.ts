@@ -8,6 +8,7 @@ import { MODALITIES, parseMoney, type ModalityId } from "@/lib/catalog";
 import {
   addPlayer,
   createTournament,
+  deleteTournament,
   pauseTimer,
   removePlayer,
   saveResult,
@@ -269,4 +270,12 @@ export async function updateDetailsAction(formData: FormData) {
     raceTo,
   });
   refresh(tournamentId);
+}
+
+export async function deleteTournamentAction(formData: FormData): Promise<void> {
+  await assertAdmin();
+  const tournamentId = text(formData, "tournamentId");
+  if (!tournamentId) return;
+  await deleteTournament(tournamentId);
+  refresh();
 }

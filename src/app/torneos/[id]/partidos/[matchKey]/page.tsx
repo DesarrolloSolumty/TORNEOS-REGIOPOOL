@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
+import { qrDataUrl } from "@/lib/present";
 import { pauseTimerAction, setTableAction, startTimerAction } from "@/app/actions";
 import { LiveClock } from "@/components/live-clock";
 import { ScorePad } from "@/components/score-pad";
@@ -48,7 +48,7 @@ export default async function MatchPage({
   const playable = runtime.players[0] && runtime.players[1] && runtime.players[0] !== BYE && runtime.players[1] !== BYE;
   const check = runtime.status === "complete" ? await correctability(id, matchKey) : { ok: true as const };
   const clock = row.status === "live" ? elapsedMs(row) : row.durationMs;
-  const qr = row.scoreToken && !row.auto ? await QRCode.toDataURL(scorerUrl(row.scoreToken), { margin: 1, width: 280 }) : null;
+  const qr = row.scoreToken && !row.auto ? await qrDataUrl(scorerUrl(row.scoreToken)) : null;
 
   return (
     <main className="mx-auto max-w-6xl space-y-6">

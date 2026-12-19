@@ -2,6 +2,7 @@ import Link from "next/link";
 import { modalityLabel, formatDate } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
 import { displayName } from "@/lib/bracket/format";
+import { DeleteTournamentButton } from "@/components/delete-tournament-button";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +44,8 @@ export default async function HomePage() {
                   ? "Terminado"
                   : "En juego";
             return (
-              <li key={tournament.id}>
-                <Link href={tournament.status === "draft" ? `/torneos/${tournament.id}/jugadores` : `/torneos/${tournament.id}`} className="block h-full rounded-3xl border border-line bg-card p-5 hover:border-felt/50">
+              <li key={tournament.id} className="flex h-full flex-col justify-between rounded-3xl border border-line bg-card p-5 hover:border-felt/50">
+                <Link href={tournament.status === "draft" ? `/torneos/${tournament.id}/jugadores` : `/torneos/${tournament.id}`} className="block">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm text-muted">{formatDate(tournament.date)}</p>
                     <span className="rounded-full bg-ok-soft px-2.5 py-1 text-xs font-semibold text-felt">{status}</span>
@@ -54,14 +55,17 @@ export default async function HomePage() {
                     {modalityLabel(tournament.modality)} · carrera a {tournament.raceTo} · cuadro de {tournament.bracketSize}
                   </p>
                   {tournament.venue ? <p className="mt-1 text-sm">{tournament.venue}</p> : null}
-                  <p className="mt-4 text-sm font-semibold">
+                </Link>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold">
                     {tournament.status === "draft"
                       ? `${tournament.players.length} jugadores`
                       : tournament.status === "done" && champion
                         ? `Campeón: ${displayName(champion)}`
                         : `${played} de ${real} partidos jugados`}
                   </p>
-                </Link>
+                  <DeleteTournamentButton tournamentId={tournament.id} name={tournament.name} />
+                </div>
               </li>
             );
           })}
