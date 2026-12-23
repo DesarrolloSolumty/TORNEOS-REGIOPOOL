@@ -10,6 +10,14 @@ export type SmtpSettings = {
   from: string;
 };
 
+export type EmailSettings = {
+  provider: "brevo" | "smtp" | "none";
+  enabled: boolean;
+  brevoKey: string;
+  senderEmail: string;
+  senderName: string;
+};
+
 export function smtpSettings(): SmtpSettings {
   const user = process.env.SMTP_USER?.trim() ?? "";
   const pass = process.env.SMTP_PASS?.trim() ?? "";
@@ -20,9 +28,55 @@ export function smtpSettings(): SmtpSettings {
   return { enabled: Boolean(user && pass), user, pass, host, port: Number.isFinite(port) ? port : 465, secure, from };
 }
 
-export async function sendMail(input: { to: string; subject: string; text: string; html: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+export function emailSettings(): EmailSettings {
+  const brevoKey = process.env.BREVO_API_KEY?.trim() ?? "";
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || process.env.SMTP_USER?.trim() || "";
+  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "Regio Pool Torneos";
+  if (brevoKey && senderEmail) {
+    return { provider: "brevo", enabled: true, brevoKey, senderEmail, senderName };
+  }
+  if (smtpSettings().enabled) {
+    return { provider: "smtp", enabled: true, brevoKey, senderEmail, senderName };
+  }
+  return { provider: "none", enabled: false, brevoKey, senderEmail, senderName };
+}
+
+async function sendWithBrevo(
+  settings: EmailSettings,
+  input: { to: string; subject: string; text: string; html: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "api-key": settings.brevoKey,
+      },
+      body: JSON.stringify({
+        sender: { name: settings.senderName, email: settings.senderEmail },
+        to: [{ email: input.to }],
+        subject: input.subject,
+        htmlContent: input.html,
+        textContent: input.text,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      console.error("Correo Brevo:", response.status, text);
+      return { ok: false, error: "No se pudo enviar el correo con Brevo. Revisa BREVO_API_KEY y que BREVO_SENDER_EMAIL esté verificado en Brevo." };
+    }
+    return { ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "No se pudo enviar el correo.";
+    console.error("Correo Brevo:", message);
+    return { ok: false, error: "No se pudo enviar el correo con Brevo. Revisa BREVO_API_KEY y que BREVO_SENDER_EMAIL esté verificado en Brevo." };
+  }
+}
+
+async function sendWithSmtp(input: { to: string; subject: string; text: string; html: string }): Promise<{ ok: true } | { ok: false; error: string }> {
   const smtp = smtpSettings();
-  if (!smtp.enabled) return { ok: false, error: "El correo no está configurado. Agrega SMTP_USER y SMTP_PASS en .env." };
   try {
     const transport = nodemailer.createTransport({
       host: smtp.host,
@@ -46,6 +100,13 @@ export async function sendMail(input: { to: string; subject: string; text: strin
     console.error("Correo:", message);
     return { ok: false, error: "No se pudo enviar el correo. Revisa SMTP_USER y la contraseña de aplicación." };
   }
+}
+
+export async function sendMail(input: { to: string; subject: string; text: string; html: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const settings = emailSettings();
+  if (settings.provider === "brevo") return sendWithBrevo(settings, input);
+  if (settings.provider === "smtp") return sendWithSmtp(input);
+  return { ok: false, error: "El correo no está configurado. Agrega BREVO_API_KEY y BREVO_SENDER_EMAIL en Render / .env." };
 }
 
 export function escapeHtml(value: string): string {

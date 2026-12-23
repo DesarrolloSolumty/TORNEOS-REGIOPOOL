@@ -7,7 +7,7 @@ import { formatDate, modalityLabel } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
 import { TestEmailForm } from "@/components/test-email";
 import { VivoShare } from "@/components/vivo-share";
-import { smtpSettings } from "@/lib/email";
+import { emailSettings } from "@/lib/email";
 import { appBaseUrl } from "@/lib/lan";
 import { presentTournament } from "@/lib/present";
 import { raceLabel } from "@/lib/race";
@@ -78,7 +78,7 @@ export default async function DashboardPage({
         <p className="mb-4 rounded-3xl bg-felt px-5 py-3 font-display text-3xl font-semibold text-white">Campeón: {displayName(champion)}</p>
       ) : null}
       {query.error ? <p className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
-      <TestEmailForm smtpReady={smtpSettings().enabled} />
+      <TestEmailForm provider={emailSettings().provider} />
       {tournament.tableCount ? (
         <section className="mb-4 rounded-3xl border border-line bg-card p-4">
           <h2 className="font-display text-2xl font-semibold">Mesas</h2>

@@ -63,6 +63,9 @@ beforeEach(() => {
   delete process.env.SMTP_PORT;
   delete process.env.SMTP_SECURE;
   delete process.env.SMTP_FROM;
+  delete process.env.BREVO_API_KEY;
+  delete process.env.BREVO_SENDER_EMAIL;
+  delete process.env.BREVO_SENDER_NAME;
   sendMail.mockResolvedValue({});
 });
 

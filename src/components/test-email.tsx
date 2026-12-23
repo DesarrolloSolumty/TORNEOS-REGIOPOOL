@@ -3,14 +3,20 @@
 import { useState, useTransition } from "react";
 import { sendTestEmailAction } from "@/app/actions";
 
-export function TestEmailForm({ smtpReady }: { smtpReady: boolean }) {
+export function TestEmailForm({ provider }: { provider: "brevo" | "smtp" | "none" }) {
   const [message, setMessage] = useState<string | null>(null);
   const [ok, setOk] = useState(true);
   const [pending, start] = useTransition();
 
   return (
     <section className="mb-4 rounded-3xl border border-line bg-card p-4">
-      <p className="text-sm font-semibold">{smtpReady ? "Correo SMTP activo" : "Correo sin configurar: agrega SMTP_USER y SMTP_PASS en .env"}</p>
+      <p className="text-sm font-semibold">
+        {provider === "brevo"
+          ? "Correo activo (Brevo)"
+          : provider === "smtp"
+            ? "Correo activo (SMTP)"
+            : "Correo sin configurar: agrega BREVO_API_KEY y BREVO_SENDER_EMAIL en Render / .env"}
+      </p>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
