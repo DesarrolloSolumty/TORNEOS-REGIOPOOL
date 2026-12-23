@@ -2,7 +2,7 @@
   "name": "regio-pool-torneos",
   "version": "1.0.0",
   "private": true,
-  "description": "Cuadros de doble eliminación para torneos de billar. App local, aparte de Regio Pool.",
+  "description": "Cuadros de doble eliminaci\u00f3n para torneos de billar. App local, aparte de Regio Pool.",
   "scripts": {
     "dev": "node scripts/ensure-env.mjs && next dev --hostname 0.0.0.0 --port 43124",
     "build": "node scripts/ensure-env.mjs && next build",
@@ -29,6 +29,7 @@
     "@types/react-dom": "19.3.0",
     "lucide-react": "1.91.0",
     "next": "16.5.1",
+    "nodemailer": "^7.0.11",
     "prisma": "6.19.3",
     "qrcode": "1.5.4",
     "react": "19.3.1",
@@ -36,7 +37,8 @@
     "tailwindcss": "4.3.5",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@types/nodemailer": "^7.0.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

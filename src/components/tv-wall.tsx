@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DoneChip, MatchCard, VerQrButton } from "@/components/match-cards";
+import { DoneChip, MatchCard } from "@/components/match-cards";
 import { qrIsOpen, subscribeQr } from "@/components/qr-overlay";
 import type { MatchCardView, StandingView } from "@/lib/view";
 
@@ -107,7 +107,6 @@ export function TvWall({
                   <p className="truncate text-sm">{match.players.map((player) => player.name).join(" · ")}</p>
                   {match.tableNumber ? <p className="text-xs text-muted">Mesa {match.tableNumber}</p> : null}
                 </div>
-                <VerQrButton match={match} compact />
               </div>
             </article>
           ))}

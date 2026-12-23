@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ScorerPhone } from "@/components/scorer-phone";
 import { prisma } from "@/lib/db";
 import { displayName } from "@/lib/bracket/format";
+import { raceToForMatch } from "@/lib/race";
 import { elapsedMs } from "@/lib/tournament";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function MarcadorPage({ params }: { params: Promise<{ token
       initial={{
         label: match.label,
         mesa: match.tableNumber,
-        raceTo: match.tournament.raceTo,
+        raceTo: raceToForMatch(match.tournament, match.side),
         status: match.status,
         score0: match.score0 ?? 0,
         score1: match.score1 ?? 0,

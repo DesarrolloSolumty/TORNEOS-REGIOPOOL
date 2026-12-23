@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { TvStage } from "@/components/tv-stage";
+import { prisma } from "@/lib/db";
 import { presentTournament } from "@/lib/present";
 
 export const dynamic = "force-dynamic";

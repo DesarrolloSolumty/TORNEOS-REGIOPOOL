@@ -136,6 +136,7 @@ async function main() {
     },
   });
   await enroll(casa.id, banda);
+  await prisma.tournament.update({ where: { id: casa.id }, data: { tableCount: 4, autoAssignTables: true } });
   await startTournament(casa.id);
   const aScores: [number, number][] = [
     [5, 3],
@@ -161,7 +162,7 @@ async function main() {
     where: { tournamentId: casa.id, matchKey: { in: ["W-B-3", "W-B-4"] } },
   });
   for (const row of pendingLive) {
-    if (row.status !== "ready") throw new Error(`${row.matchKey} quedó en ${row.status}, no listo para el reloj`);
+    if (row.status !== "ready" && row.status !== "live") throw new Error(`${row.matchKey} quedó en ${row.status}, no listo para el reloj`);
   }
   await prisma.match.updateMany({
     where: { tournamentId: casa.id, matchKey: "W-B-3" },

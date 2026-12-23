@@ -26,6 +26,7 @@ export function isPublicPath(pathname: string): boolean {
   if (/^\/api\/torneos\/[^/]+\/revision\/?$/.test(pathname)) return true;
   if (/^\/torneos\/[^/]+\/pantalla\/?$/.test(pathname)) return true;
   if (/^\/torneos\/[^/]+\/bracket\/?$/.test(pathname)) return true;
+  if (/^\/torneos\/[^/]+\/vivo\/?$/.test(pathname)) return true;
   if (pathname === "/icon.svg" || pathname.startsWith("/_next")) return true;
   return false;
 }

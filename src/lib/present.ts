@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 import { BYE, displayName, formatPlace } from "@/lib/bracket";
 import { scorerUrl } from "@/lib/lan";
 import { elapsedMs, loadBundle, placementRows, type TournamentBundle } from "@/lib/tournament";
@@ -61,36 +60,28 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
       matchIndex: node.index,
       scorerUrl: null,
       qrDataUrl: null,
+      tournamentName: bundle.tournament.name,
+      assignedNotified: Boolean(row?.assignedNotifiedAt),
+      preAlertNotified: Boolean(row?.preAlertNotifiedAt),
+      contacts: [runtime?.players[0] ?? null, runtime?.players[1] ?? null].map((ref) => {
+        const player = ref && ref !== BYE ? bundle.tournament.players.find((item) => item.id === ref) : null;
+        return {
+          name: player ? displayName(player) : "Jugador",
+          phone: player?.phone ?? null,
+          email: player?.email ?? null,
+        };
+      }),
     };
   });
 }
 
-const qrCache = new Map<string, string>();
-
-export async function qrDataUrl(url: string): Promise<string> {
-  const cached = qrCache.get(url);
-  if (cached) return cached;
-  const svg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
-  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  if (qrCache.size >= 500) {
-    const firstKey = qrCache.keys().next().value;
-    if (firstKey) qrCache.delete(firstKey);
+function attachScorer(cards: MatchCardView[], rows: Map<string, { scoreToken: string | null }>) {
+  for (const card of cards) {
+    if (card.status !== "live" && card.status !== "ready") continue;
+    const token = rows.get(card.matchKey)?.scoreToken;
+    if (!token) continue;
+    card.scorerUrl = scorerUrl(token);
   }
-  qrCache.set(url, dataUrl);
-  return dataUrl;
-}
-
-async function attachQr(cards: MatchCardView[], rows: Map<string, { scoreToken: string | null }>) {
-  await Promise.all(
-    cards.map(async (card) => {
-      if (card.status !== "live" && card.status !== "ready") return;
-      const token = rows.get(card.matchKey)?.scoreToken;
-      if (!token) return;
-      const url = scorerUrl(token);
-      card.scorerUrl = url;
-      card.qrDataUrl = await qrDataUrl(url);
-    }),
-  );
 }
 
 export async function presentTournament(tournamentId: string) {
@@ -152,7 +143,7 @@ export async function presentTournament(tournamentId: string) {
   const winners = roundsOf(bundle.def.winnersRounds);
   const losers = roundsOf(bundle.def.losersRounds);
   const grand = cardsFor(bundle, [bundle.def.grandFinalId, bundle.def.resetFinalId]);
-  await attachQr([...all, ...winners.flatMap((round) => round.matches), ...losers.flatMap((round) => round.matches), ...grand], tokenRows);
+  attachScorer([...all, ...winners.flatMap((round) => round.matches), ...losers.flatMap((round) => round.matches), ...grand], tokenRows);
 
   const timed = all.filter((match) => match.status === "done" && match.durationMs != null);
   const averageMs = timed.length ? timed.reduce((sum, match) => sum + (match.durationMs ?? 0), 0) / timed.length : null;
@@ -163,7 +154,12 @@ export async function presentTournament(tournamentId: string) {
     losers,
     grand,
     live: all.filter((match) => match.status === "live"),
-    ready: all.filter((match) => match.status === "ready"),
+    ready: all
+      .filter((match) => match.status === "ready")
+      .sort((a, b) => {
+        const side = (value: string) => (value === "winners" ? 0 : value === "losers" ? 1 : 2);
+        return a.roundIndex - b.roundIndex || side(a.side) - side(b.side) || a.matchIndex - b.matchIndex;
+      }),
     done: all
       .filter((match) => match.status === "done")
       .sort((a, b) => {

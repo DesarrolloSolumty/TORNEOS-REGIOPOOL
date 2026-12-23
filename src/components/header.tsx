@@ -17,7 +17,7 @@ export function Wordmark() {
 
 export function Header() {
   const path = usePathname();
-  if (path.includes("/pantalla") || path.startsWith("/marcador")) return null;
+  if (path.includes("/pantalla") || path.includes("/vivo") || path.startsWith("/marcador")) return null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-cloth/90 backdrop-blur">

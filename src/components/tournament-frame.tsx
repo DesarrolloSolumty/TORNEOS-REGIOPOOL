@@ -15,7 +15,7 @@ export function TournamentFrame({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  if (path.includes("/pantalla")) return <>{children}</>;
+  if (path.includes("/pantalla") || path.includes("/vivo")) return <>{children}</>;
 
   return (
     <>

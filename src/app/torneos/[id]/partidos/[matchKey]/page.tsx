@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { qrDataUrl } from "@/lib/present";
+import { ShareMatch } from "@/components/share-match";
+import { raceToForMatch } from "@/lib/race";
 import { pauseTimerAction, setTableAction, startTimerAction } from "@/app/actions";
 import { LiveClock } from "@/components/live-clock";
 import { ScorePad } from "@/components/score-pad";
@@ -48,7 +49,11 @@ export default async function MatchPage({
   const playable = runtime.players[0] && runtime.players[1] && runtime.players[0] !== BYE && runtime.players[1] !== BYE;
   const check = runtime.status === "complete" ? await correctability(id, matchKey) : { ok: true as const };
   const clock = row.status === "live" ? elapsedMs(row) : row.durationMs;
-  const qr = row.scoreToken && !row.auto ? await qrDataUrl(scorerUrl(row.scoreToken)) : null;
+  const raceTo = raceToForMatch(bundle.tournament, node.side);
+  const contacts = [row.slot0PlayerId, row.slot1PlayerId].map((playerId) => {
+    const player = bundle.tournament.players.find((item) => item.id === playerId);
+    return { name: player ? displayName(player) : "Jugador", phone: player?.phone ?? null, email: player?.email ?? null };
+  });
 
   return (
     <main className="mx-auto max-w-6xl space-y-6">
@@ -60,14 +65,16 @@ export default async function MatchPage({
         </Link>
       </div>
       {query.error ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
-      {qr && row.scoreToken ? (
-        <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-line bg-card p-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr} alt={`QR para anotar ${node.label}`} width={160} height={160} className="rounded-xl bg-white p-2" />
-          <div>
-            <p className="font-display text-2xl font-semibold">QR del marcador</p>
-            <p className="max-w-md break-all text-sm text-muted">{scorerUrl(row.scoreToken)}</p>
-          </div>
+      {row.scoreToken && !row.auto && (row.status === "live" || row.status === "ready") ? (
+        <section className="rounded-3xl border border-line bg-card p-4">
+          <p className="font-display text-2xl font-semibold">Enviar el marcador</p>
+          <ShareMatch
+            url={scorerUrl(row.scoreToken)}
+            tournamentName={bundle.tournament.name}
+            label={node.label}
+            tableNumber={row.tableNumber}
+            contacts={contacts}
+          />
         </section>
       ) : null}
 
@@ -139,7 +146,7 @@ export default async function MatchPage({
         <ScorePad
           tournamentId={id}
           matchKey={matchKey}
-          raceTo={bundle.tournament.raceTo}
+          raceTo={raceTo}
           players={[
             { id: runtime.players[0] as string, name: labelOf(runtime.players[0]) },
             { id: runtime.players[1] as string, name: labelOf(runtime.players[1]) },
@@ -152,7 +159,7 @@ export default async function MatchPage({
           done={runtime.status === "complete"}
         />
       ) : null}
-      <p className="text-sm text-muted">Carrera a {bundle.tournament.raceTo}. El reloj se cuenta en el servidor: si recargas, sigue desde la misma hora.</p>
+      <p className="text-sm text-muted">Carrera a {raceTo}. El reloj se cuenta en el servidor: si recargas, sigue desde la misma hora.</p>
     </main>
   );
 }

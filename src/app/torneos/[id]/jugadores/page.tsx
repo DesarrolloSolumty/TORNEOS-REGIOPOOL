@@ -83,10 +83,38 @@ export default async function PlayersPage({
             ))}
           </select>
         </label>
-        <label className="text-sm font-semibold">
-          Carrera a
-          <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceTo" min={1} max={99} defaultValue={tournament.raceTo} />
-        </label>
+          <label className="text-sm font-semibold">
+            Carrera ganadores
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceTo" min={1} max={99} defaultValue={tournament.raceTo} />
+          </label>
+          <label className="text-sm font-semibold">
+            Carrera perdedores
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
+          </label>
+          <label className="text-sm font-semibold">
+            Carrera final
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="finalRaceTo" min={1} max={99} defaultValue={tournament.finalRaceTo ?? ""} placeholder="Igual que ganadores" />
+          </label>
+          <label className="text-sm font-semibold">
+            Mesas disponibles
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="tableCount" min={1} max={32} defaultValue={tournament.tableCount ?? ""} placeholder="Manual" />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" name="autoAssignTables" defaultChecked={tournament.autoAssignTables} className="size-4 accent-felt" />
+            Asignar mesas en automático
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" name="emailNotificationsEnabled" defaultChecked={tournament.emailNotificationsEnabled} className="size-4 accent-felt" />
+            Avisos por correo
+          </label>
+          <label className="text-sm font-semibold">
+            Pre-aviso cuando falten
+            <select className={`${inputClass} mt-1 font-normal`} name="preAlertGamesRemaining" defaultValue={String(tournament.preAlertGamesRemaining)}>
+              <option value="0">Desactivado</option>
+              <option value="1">1 juego (punto de partido)</option>
+              <option value="2">2 juegos</option>
+            </select>
+          </label>
         <div className="flex items-end">
           <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold">
             Guardar datos
@@ -126,7 +154,7 @@ export default async function PlayersPage({
       <ol className="space-y-3">
         {tournament.players.map((player) => (
           <li key={player.id} className="rounded-3xl border border-line bg-card p-4">
-            <form action={updatePlayerAction} className="grid gap-3 md:grid-cols-[6rem_1.2fr_1fr_0.8fr_auto] md:items-end">
+            <form action={updatePlayerAction} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 md:items-end">
               <input type="hidden" name="tournamentId" value={id} />
               <input type="hidden" name="playerId" value={player.id} />
               <label className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -156,13 +184,20 @@ export default async function PlayersPage({
                 <input className={`${inputClass} mt-1 text-sm font-normal normal-case`} name="nickname" defaultValue={player.nickname ?? ""} />
               </label>
               <label className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Teléfono
+                WhatsApp / Teléfono
                 <input className={`${inputClass} mt-1 text-sm font-normal normal-case`} name="phone" defaultValue={player.phone ?? ""} />
+              </label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Correo electrónico
+                <input className={`${inputClass} mt-1 text-sm font-normal normal-case`} name="email" type="email" defaultValue={player.email ?? ""} />
               </label>
               <button type="submit" className="rounded-full border border-line px-3 py-2 text-sm font-semibold">
                 Guardar
               </button>
             </form>
+            {player.phone || player.email ? (
+              <p className="mt-2 text-xs text-muted">{[player.phone, player.email].filter(Boolean).join(" · ")}</p>
+            ) : null}
             {draft ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 <form action={removePlayerAction}>

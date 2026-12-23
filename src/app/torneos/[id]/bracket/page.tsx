@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -7,6 +6,7 @@ import { FullSheet } from "@/components/full-sheet";
 import { MatchCard } from "@/components/match-cards";
 import { StandingsList } from "@/components/standings-panel";
 import { cx } from "@/lib/cx";
+import { prisma } from "@/lib/db";
 import { presentTournament } from "@/lib/present";
 
 export const dynamic = "force-dynamic";

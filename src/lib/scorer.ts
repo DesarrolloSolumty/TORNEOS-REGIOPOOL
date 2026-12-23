@@ -1,4 +1,6 @@
 import { prisma } from "./db";
+import { checkAndSendPreAlerts } from "./notifications";
+import { raceToForMatch, winnerSide } from "./race";
 import { saveResult, startTimer } from "./tournament";
 
 async function matchByToken(token: string) {
@@ -25,7 +27,7 @@ export async function bumpScore(token: string, slot: 0 | 1, delta: 1 | -1) {
     throw new Error("Faltan los dos jugadores.");
   }
   const column = slot === 0 ? "score0" : "score1";
-  const raceTo = match.tournament.raceTo;
+  const raceTo = raceToForMatch(match.tournament, match.side);
   await prisma.$executeRawUnsafe(
     `UPDATE "Match" SET "${column}" = GREATEST(0, LEAST($1, COALESCE("${column}", 0) + $2)) WHERE "id" = $3 AND "status" <> 'done'`,
     raceTo,
@@ -33,6 +35,7 @@ export async function bumpScore(token: string, slot: 0 | 1, delta: 1 | -1) {
     match.id,
   );
   await touchRevision(match.tournamentId);
+  void checkAndSendPreAlerts(match.tournamentId);
   return prisma.match.findUniqueOrThrow({ where: { id: match.id } });
 }
 
@@ -58,10 +61,9 @@ export async function finishFromScorer(token: string) {
   if (match.auto || match.status === "done") throw new Error("Ese partido ya terminó.");
   const left = match.score0 ?? 0;
   const right = match.score1 ?? 0;
-  const raceTo = match.tournament.raceTo;
-  let winnerId: string | null = null;
-  if (left >= raceTo && left > right) winnerId = match.slot0PlayerId;
-  else if (right >= raceTo && right > left) winnerId = match.slot1PlayerId;
+  const raceTo = raceToForMatch(match.tournament, match.side);
+  const side = winnerSide(left, right, raceTo);
+  const winnerId = side === 0 ? match.slot0PlayerId : side === 1 ? match.slot1PlayerId : null;
   if (!winnerId) throw new Error("Nadie ha llegado a la carrera.");
   await saveResult(match.tournamentId, match.matchKey, winnerId, [left, right], match.tableNumber);
   return prisma.match.findUniqueOrThrow({ where: { id: match.id } });

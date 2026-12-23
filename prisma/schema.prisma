@@ -15,6 +15,12 @@ model Tournament {
   venue            String   @default("")
   modality         String
   raceTo           Int
+  losersRaceTo     Int?
+  finalRaceTo      Int?
+  tableCount       Int?
+  autoAssignTables Boolean  @default(true)
+  emailNotificationsEnabled Boolean @default(true)
+  preAlertGamesRemaining Int @default(1)
   bracketSize      Int
   resetFinal       Boolean  @default(false)
   resetTriggered   Boolean  @default(false)
@@ -38,6 +44,7 @@ model Player {
   name         String
   nickname     String?
   phone         String?
+  email         String?
   seed          Int
   bracketNumber Int?
   createdAt     DateTime  @default(now())
@@ -69,6 +76,8 @@ model Match {
   auto               Boolean    @default(false)
   status             String     @default("pending")
   tableNumber        String?
+  assignedNotifiedAt DateTime?
+  preAlertNotifiedAt DateTime?
   timerStartedAt     DateTime?
   timerAccumulatedMs Int        @default(0)
   timerRunning       Boolean    @default(false)

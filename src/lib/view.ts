@@ -30,6 +30,10 @@ export interface MatchCardView {
   matchIndex: number;
   scorerUrl: string | null;
   qrDataUrl: string | null;
+  tournamentName: string;
+  contacts: { name: string; phone: string | null; email: string | null }[];
+  assignedNotified: boolean;
+  preAlertNotified: boolean;
 }
 
 export interface RoundView {

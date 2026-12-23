@@ -1,11 +1,16 @@
-import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { MatchWall } from "@/components/match-wall";
 import { formatClock, displayName } from "@/lib/bracket/format";
 import { formatDate, modalityLabel } from "@/lib/catalog";
+import { prisma } from "@/lib/db";
+import { TestEmailForm } from "@/components/test-email";
+import { VivoShare } from "@/components/vivo-share";
+import { smtpSettings } from "@/lib/email";
+import { appBaseUrl } from "@/lib/lan";
 import { presentTournament } from "@/lib/present";
+import { raceLabel } from "@/lib/race";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +52,7 @@ export default async function DashboardPage({
         <div>
           <p className="text-sm text-muted xl:text-base">
             {formatDate(tournament.date)}
-            {tournament.venue ? ` · ${tournament.venue}` : ""} · {modalityLabel(tournament.modality)} · carrera a {tournament.raceTo}
+            {tournament.venue ? ` · ${tournament.venue}` : ""} · {modalityLabel(tournament.modality)} · {raceLabel(tournament)}
           </p>
           <h1 className="font-display text-4xl font-semibold xl:text-5xl">Tablero</h1>
         </div>
@@ -66,12 +71,31 @@ export default async function DashboardPage({
           <Link href={`/torneos/${id}/pantalla`} className="rounded-full bg-felt px-5 py-3 font-semibold text-white hover:bg-felt-dark">
             Pantalla
           </Link>
+          <VivoShare url={`${appBaseUrl()}/torneos/${id}/vivo`} />
         </div>
       </header>
       {champion ? (
         <p className="mb-4 rounded-3xl bg-felt px-5 py-3 font-display text-3xl font-semibold text-white">Campeón: {displayName(champion)}</p>
       ) : null}
       {query.error ? <p className="mb-4 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
+      <TestEmailForm smtpReady={smtpSettings().enabled} />
+      {tournament.tableCount ? (
+        <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+          <h2 className="font-display text-2xl font-semibold">Mesas</h2>
+          <p className="mt-1 text-sm text-muted">
+            {tournament.autoAssignTables ? "Asignación automática." : "Asignación manual."}{" "}
+            {Array.from({ length: tournament.tableCount }, (_, index) => {
+              const table = String(index + 1);
+              const busy = view.live.find((match) => match.tableNumber === table);
+              return busy ? `Mesa ${table}: ${busy.label}` : `Mesa ${table}: libre`;
+            }).join(" · ")}
+          </p>
+          <p className="mt-2 text-sm">
+            <span className="font-semibold">Siguientes: </span>
+            {view.ready.length ? view.ready.map((match) => match.label).join(", ") : "nadie en fila"}
+          </p>
+        </section>
+      ) : null}
       <MatchWall
         live={view.live}
         ready={view.ready}

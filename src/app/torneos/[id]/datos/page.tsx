@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { setResetAction, updateDetailsAction } from "@/app/actions";
 import { PurseForm, ResultsTable, StandingsList } from "@/components/standings-panel";
 import { MODALITIES } from "@/lib/catalog";
 import { appBaseUrl } from "@/lib/lan";
+import { prisma } from "@/lib/db";
 import { presentTournament } from "@/lib/present";
 
 export const dynamic = "force-dynamic";
@@ -71,8 +71,36 @@ export default async function DatosPage({
             </select>
           </label>
           <label className="text-sm font-semibold">
-            Carrera a
+            Carrera ganadores
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceTo" min={1} max={99} defaultValue={tournament.raceTo} />
+          </label>
+          <label className="text-sm font-semibold">
+            Carrera perdedores
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
+          </label>
+          <label className="text-sm font-semibold">
+            Carrera final
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="finalRaceTo" min={1} max={99} defaultValue={tournament.finalRaceTo ?? ""} placeholder="Igual que ganadores" />
+          </label>
+          <label className="text-sm font-semibold">
+            Mesas disponibles
+            <input className={`${inputClass} mt-1 font-normal`} type="number" name="tableCount" min={1} max={32} defaultValue={tournament.tableCount ?? ""} placeholder="Manual" />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" name="autoAssignTables" defaultChecked={tournament.autoAssignTables} className="size-4 accent-felt" />
+            Asignar mesas en automático
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" name="emailNotificationsEnabled" defaultChecked={tournament.emailNotificationsEnabled} className="size-4 accent-felt" />
+            Avisos por correo
+          </label>
+          <label className="text-sm font-semibold">
+            Pre-aviso cuando falten
+            <select className={`${inputClass} mt-1 font-normal`} name="preAlertGamesRemaining" defaultValue={String(tournament.preAlertGamesRemaining)}>
+              <option value="0">Desactivado</option>
+              <option value="1">1 juego (punto de partido)</option>
+              <option value="2">2 juegos</option>
+            </select>
           </label>
           <div className="flex items-end">
             <button type="submit" className="rounded-full bg-felt px-4 py-2 text-sm font-semibold text-white">

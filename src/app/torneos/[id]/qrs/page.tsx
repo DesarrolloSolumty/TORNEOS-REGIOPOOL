@@ -1,8 +1,8 @@
-import { qrDataUrl } from "@/lib/present";
 import { notFound } from "next/navigation";
 import { displayName } from "@/lib/bracket/format";
 import { scorerUrl } from "@/lib/lan";
 import { prisma } from "@/lib/db";
+import { qrDataUrl } from "@/lib/qr";
 
 export const dynamic = "force-dynamic";
 

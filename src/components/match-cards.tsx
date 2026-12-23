@@ -2,26 +2,13 @@
 
 import Link from "next/link";
 import { LiveClock } from "@/components/live-clock";
-import { openQr } from "@/components/qr-overlay";
+import { ShareMatch } from "@/components/share-match";
 import { formatClock } from "@/lib/bracket/format";
 import { cx } from "@/lib/cx";
 import type { MatchCardView } from "@/lib/view";
 
 function playerClass(winner: boolean, muted: boolean) {
   return cx("min-w-0 truncate", winner && "font-semibold text-felt", muted && "italic text-muted");
-}
-
-export function VerQrButton({ match, compact = false }: { match: MatchCardView; compact?: boolean }) {
-  if (!match.qrDataUrl) return null;
-  return (
-    <button
-      type="button"
-      className={cx("shrink-0 rounded-full border border-line bg-card font-semibold hover:border-felt", compact ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm")}
-      onClick={() => openQr(match)}
-    >
-      Ver QR
-    </button>
-  );
 }
 
 export function MatchCard({
@@ -53,7 +40,6 @@ export function MatchCard({
           <h3 className={cx("truncate font-display font-semibold", fitCell ? "text-[clamp(1rem,2.4vh,1.7rem)]" : large ? "text-3xl" : "text-xl")}>{match.label}</h3>
           {match.tableNumber ? <p className={cx("truncate text-muted", fitCell ? "text-xs" : large ? "text-lg" : "text-sm")}>Mesa {match.tableNumber}</p> : null}
         </div>
-        <VerQrButton match={match} compact={fitCell} />
         {live && match.timer ? (
           <div className="shrink-0 text-right">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-felt">
@@ -90,6 +76,22 @@ export function MatchCard({
           Abrir partido
         </Link>
       )}
+      {!quiet && !fitCell && (match.assignedNotified || match.preAlertNotified) ? (
+        <p className="mt-2 text-xs text-muted">
+          {match.assignedNotified ? "Aviso de mesa enviado." : ""}
+          {match.assignedNotified && match.preAlertNotified ? " " : ""}
+          {match.preAlertNotified ? "Pre-aviso enviado." : ""}
+        </p>
+      ) : null}
+      {!quiet && !fitCell && match.scorerUrl && (match.status === "live" || match.status === "ready") ? (
+        <ShareMatch
+          url={match.scorerUrl}
+          tournamentName={match.tournamentName}
+          label={match.label}
+          tableNumber={match.tableNumber}
+          contacts={match.contacts}
+        />
+      ) : null}
     </article>
   );
 }

@@ -2,6 +2,7 @@ import { elapsedMs } from "@/lib/tournament";
 import { bumpScore, finishFromScorer, startFromScorer } from "@/lib/scorer";
 import { prisma } from "@/lib/db";
 import { displayName } from "@/lib/bracket/format";
+import { raceToForMatch } from "@/lib/race";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ async function payload(token: string) {
   return {
     label: match.label,
     mesa: match.tableNumber,
-    raceTo: match.tournament.raceTo,
+    raceTo: raceToForMatch(match.tournament, match.side),
     status: match.status,
     score0: match.score0 ?? 0,
     score1: match.score1 ?? 0,

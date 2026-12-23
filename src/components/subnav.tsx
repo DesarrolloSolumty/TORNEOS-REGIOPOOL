@@ -12,7 +12,6 @@ export function Subnav({ id }: { id: string }) {
     { href: `/torneos/${id}/pantalla`, label: "Pantalla" },
     { href: `/torneos/${id}/jugadores`, label: "Jugadores" },
     { href: `/torneos/${id}/datos`, label: "Datos" },
-    { href: `/torneos/${id}/qrs`, label: "QRs" },
   ];
   return (
     <nav className="flex rounded-full border border-line bg-card p-1" aria-label="Secciones del torneo">

@@ -16,6 +16,11 @@ import {
 } from "./bracket";
 import { prisma } from "./db";
 import { checkBracketNumber, playersMissingNumber } from "./bracket-number";
+import { notifyMatchAssigned } from "./notifications";
+import { raceToForMatch } from "./race";
+import { checkEmail, planTableAssignments } from "./tables";
+import { scorerUrl } from "./lan";
+import { displayName } from "./bracket/format";
 import { newScoreToken } from "./tokens";
 
 export type TournamentBundle = {
@@ -224,6 +229,12 @@ export async function createTournament(input: {
   venue: string;
   modality: string;
   raceTo: number;
+  losersRaceTo?: number | null;
+  finalRaceTo?: number | null;
+  tableCount?: number | null;
+  autoAssignTables?: boolean;
+  emailNotificationsEnabled?: boolean;
+  preAlertGamesRemaining?: number;
   bracketSize: number;
   resetFinal: boolean;
 }) {
@@ -235,6 +246,12 @@ export async function createTournament(input: {
       venue: input.venue,
       modality: input.modality,
       raceTo: input.raceTo,
+      losersRaceTo: input.losersRaceTo ?? null,
+      finalRaceTo: input.finalRaceTo ?? null,
+      tableCount: input.tableCount ?? null,
+      autoAssignTables: input.autoAssignTables ?? true,
+      emailNotificationsEnabled: input.emailNotificationsEnabled ?? true,
+      preAlertGamesRemaining: input.preAlertGamesRemaining ?? 1,
       bracketSize: input.bracketSize,
       resetFinal: input.resetFinal,
       prizes: { create: Array.from({ length: 8 }, (_, index) => ({ position: index + 1 })) },
@@ -244,9 +261,72 @@ export async function createTournament(input: {
 
 export async function updateTournamentDetails(
   tournamentId: string,
-  input: { name: string; date: string; venue: string; modality: string; raceTo: number },
+  input: {
+    name: string;
+    date: string;
+    venue: string;
+    modality: string;
+    raceTo: number;
+    losersRaceTo: number | null;
+    finalRaceTo: number | null;
+    tableCount: number | null;
+    autoAssignTables: boolean;
+    emailNotificationsEnabled: boolean;
+    preAlertGamesRemaining: number;
+  },
 ) {
   await prisma.tournament.update({ where: { id: tournamentId }, data: input });
+}
+
+export async function assignAvailableTables(tournamentId: string) {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { matches: true, players: true },
+  });
+  if (!tournament || tournament.status === "draft") return;
+  const plan = planTableAssignments(tournament.tableCount, tournament.autoAssignTables, tournament.matches);
+  if (plan.length === 0) return;
+  const now = new Date();
+  await prisma.$transaction(
+    plan.map((item) =>
+      prisma.match.update({
+        where: { id: item.matchId },
+        data: {
+          tableNumber: item.tableNumber,
+          status: "live",
+          timerRunning: true,
+          timerStartedAt: now,
+          score0: 0,
+          score1: 0,
+        },
+      }),
+    ),
+  );
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
+  const names = new Map(tournament.players.map((player) => [player.id, player]));
+  for (const item of plan) {
+    const match = tournament.matches.find((row) => row.id === item.matchId);
+    if (!match) continue;
+    const players = [match.slot0PlayerId, match.slot1PlayerId]
+      .map((id) => (id ? names.get(id) : null))
+      .filter((player): player is NonNullable<typeof player> => Boolean(player))
+      .map((player) => ({ name: displayName(player), phone: player.phone, email: player.email }));
+    void notifyMatchAssigned({
+      tournamentId,
+      tournamentName: tournament.name,
+      matchKey: match.matchKey,
+      label: match.label,
+      tableNumber: item.tableNumber,
+      scorerUrl: scorerUrl(match.scoreToken),
+      players,
+    });
+  }
+}
+
+export async function deleteTournament(tournamentId: string) {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId }, select: { id: true } });
+  if (!tournament) throw new Error("No está el torneo.");
+  await prisma.tournament.delete({ where: { id: tournamentId } });
 }
 
 export async function setBracketSize(tournamentId: string, bracketSize: number) {
@@ -294,7 +374,7 @@ async function saveBracketNumber(
 
 export async function addPlayer(
   tournamentId: string,
-  input: { name: string; nickname: string; phone: string; bracketNumber: number | null },
+  input: { name: string; nickname: string; phone: string; email: string; bracketNumber: number | null },
 ) {
   const tournament = await prisma.tournament.findUnique({
     where: { id: tournamentId },
@@ -303,6 +383,8 @@ export async function addPlayer(
   if (!tournament) throw new Error("No está el torneo.");
   if (tournament.status !== "draft") throw new Error("Las inscripciones ya cerraron.");
   if (tournament.players.length >= tournament.bracketSize) throw new Error("El cuadro ya está lleno.");
+  const emailError = checkEmail(input.email);
+  if (emailError) throw new Error(emailError);
   const bracketNumber = await saveBracketNumber(tournamentId, tournament.bracketSize, tournament.players, input.bracketNumber);
   const seed = tournament.players.reduce((max, player) => Math.max(max, player.seed), 0) + 1;
   try {
@@ -312,6 +394,7 @@ export async function addPlayer(
         name: input.name,
         nickname: input.nickname || null,
         phone: input.phone || null,
+        email: input.email.trim() || null,
         seed: bracketNumber ?? seed,
         bracketNumber,
       },
@@ -327,7 +410,7 @@ export async function addPlayer(
 export async function updatePlayer(
   tournamentId: string,
   playerId: string,
-  input: { name: string; nickname: string; phone: string; bracketNumber?: number | null },
+  input: { name: string; nickname: string; phone: string; email: string; bracketNumber?: number | null },
 ) {
   const tournament = await prisma.tournament.findUnique({
     where: { id: tournamentId },
@@ -335,10 +418,13 @@ export async function updatePlayer(
   });
   const player = tournament?.players.find((item) => item.id === playerId);
   if (!tournament || !player) throw new Error("No está el jugador.");
-  const data: { name: string; nickname: string | null; phone: string | null; bracketNumber?: number | null; seed?: number } = {
+  const emailError = checkEmail(input.email);
+  if (emailError) throw new Error(emailError);
+  const data: { name: string; nickname: string | null; phone: string | null; email: string | null; bracketNumber?: number | null; seed?: number } = {
     name: input.name,
     nickname: input.nickname || null,
     phone: input.phone || null,
+    email: input.email.trim() || null,
   };
   if (tournament.status === "draft" && input.bracketNumber !== undefined) {
     data.bracketNumber = await saveBracketNumber(
@@ -399,6 +485,7 @@ export async function startTournament(tournamentId: string) {
     });
     await tx.tournament.update({ where: { id: tournamentId }, data: { status: "active" } });
   });
+  await assignAvailableTables(tournamentId);
 }
 
 export async function saveResult(
@@ -417,7 +504,7 @@ export async function saveResult(
   if (!players[0] || !players[1] || players[0] === BYE || players[1] === BYE) {
     throw new Error("Ese partido no se captura a mano.");
   }
-  assertScores(bundle.tournament.raceTo, scores, [players[0], players[1]], winnerId);
+  assertScores(raceToForMatch(bundle.tournament, bundle.def.byId[matchKey]?.side ?? "winners"), scores, [players[0], players[1]], winnerId);
   const before = structuredClone(bundle.state);
   if (match.status === "complete") {
     if (match.winnerId === winnerId) {
@@ -440,6 +527,7 @@ export async function saveResult(
       });
     }
   });
+  await assignAvailableTables(tournamentId);
 }
 
 export async function correctability(tournamentId: string, matchKey: string): Promise<{ ok: boolean; reason?: string }> {
@@ -510,8 +598,4 @@ export function placementRows(bundle: TournamentBundle) {
     bundle.state,
     bundle.tournament.players.map((player) => player.id),
   );
-}
-
-export async function deleteTournament(tournamentId: string) {
-  await prisma.tournament.delete({ where: { id: tournamentId } });
 }

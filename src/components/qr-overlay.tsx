@@ -19,12 +19,16 @@ function emit() {
 
 export function openQr(match: MatchCardView) {
   if (!match.qrDataUrl) return;
-  current = {
+  openQrImage({
     label: match.label,
     tableNumber: match.tableNumber,
     players: match.players.map((player) => player.name),
     qrDataUrl: match.qrDataUrl,
-  };
+  });
+}
+
+export function openQrImage(payload: QrPayload) {
+  current = payload;
   emit();
 }
 

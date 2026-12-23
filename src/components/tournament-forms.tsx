@@ -50,8 +50,18 @@ export function CreateForm() {
           </select>
         </label>
         <label className="block text-sm font-semibold">
-          Carrera a
+          Carrera ganadores
           <input className={`${inputClass} mt-1 font-normal`} name="raceTo" type="number" min={1} max={99} defaultValue={5} required />
+        </label>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">
+          Carrera perdedores
+          <input className={`${inputClass} mt-1 font-normal`} name="losersRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
+        </label>
+        <label className="block text-sm font-semibold">
+          Carrera final
+          <input className={`${inputClass} mt-1 font-normal`} name="finalRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
         </label>
       </div>
       <fieldset>
@@ -66,6 +76,34 @@ export function CreateForm() {
           ))}
         </div>
       </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">
+          Mesas disponibles
+          <input className={`${inputClass} mt-1 font-normal`} name="tableCount" type="number" min={1} max={32} placeholder="Manual" />
+        </label>
+        <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
+          <input type="checkbox" name="autoAssignTables" defaultChecked className="mt-1 size-4 accent-felt" />
+          <span>
+            <span className="font-semibold">Asignar mesas en automático</span>
+            <span className="mt-1 block text-muted">Si hay mesas, el siguiente partido de la fila entra solo cuando se libera una.</span>
+          </span>
+        </label>
+      </div>
+      <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
+        <input type="checkbox" name="emailNotificationsEnabled" defaultChecked className="mt-1 size-4 accent-felt" />
+        <span>
+          <span className="font-semibold">Avisos por correo</span>
+          <span className="mt-1 block text-muted">Manda el aviso de mesa y el pre-aviso a quien tenga correo.</span>
+        </span>
+      </label>
+      <label className="block text-sm font-semibold">
+        Pre-aviso cuando falten
+        <select className={`${inputClass} mt-1 font-normal`} name="preAlertGamesRemaining" defaultValue="1">
+          <option value="0">Desactivado</option>
+          <option value="1">1 juego (punto de partido)</option>
+          <option value="2">2 juegos</option>
+        </select>
+      </label>
       <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
         <input type="checkbox" name="resetFinal" className="mt-1 size-4 accent-felt" />
         <span>
@@ -98,11 +136,16 @@ export function AddPlayerForm({
 
   return (
     <form
-      className="grid gap-3 rounded-3xl border border-line bg-card p-4 md:grid-cols-[7rem_1.2fr_1fr_0.8fr_auto] md:items-end"
+      className="grid gap-3 rounded-3xl border border-line bg-card p-4 md:grid-cols-2 xl:grid-cols-3 md:items-end"
       onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
+        const email = String(data.get("email") ?? "").trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setError("El correo no se ve bien.");
+          return;
+        }
         const number = Number(data.get("bracketNumber"));
         if (!Number.isInteger(number) || number < 1 || number > bracketSize) {
           setError(`El número tiene que ser del 1 al ${bracketSize}.`);
@@ -136,13 +179,17 @@ export function AddPlayerForm({
         <input className={`${inputClass} mt-1 font-normal`} name="nickname" placeholder="El Chato" />
       </label>
       <label className="text-sm font-semibold">
-        Teléfono
+        WhatsApp / Teléfono
         <input className={`${inputClass} mt-1 font-normal`} name="phone" placeholder="81 0000 0000" />
+      </label>
+      <label className="text-sm font-semibold">
+        Correo electrónico
+        <input className={`${inputClass} mt-1 font-normal`} name="email" type="email" placeholder="jugador@correo.com" />
       </label>
       <button type="submit" disabled={pending} className="rounded-full bg-felt px-4 py-2 font-semibold text-white hover:bg-felt-dark disabled:opacity-60">
         {pending ? "…" : "Agregar"}
       </button>
-      {error ? <p className="text-sm font-semibold text-danger md:col-span-5">{error}</p> : null}
+      {error ? <p className="text-sm font-semibold text-danger md:col-span-3">{error}</p> : null}
     </form>
   );
 }

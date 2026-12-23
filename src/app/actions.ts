@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { adminGateEnabled, adminCookie, adminCookieValue, cookieMatches } from "@/lib/admin";
 import { cookies } from "next/headers";
 import { MODALITIES, parseMoney, type ModalityId } from "@/lib/catalog";
+import { parseOptionalRace } from "@/lib/race";
 import {
   addPlayer,
   createTournament,
@@ -57,8 +58,25 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
   const venue = text(formData, "venue");
   const modality = text(formData, "modality");
   const raceTo = Number(text(formData, "raceTo"));
+  let losersRaceTo: number | null = null;
+  let finalRaceTo: number | null = null;
+  try {
+    losersRaceTo = parseOptionalRace(text(formData, "losersRaceTo"), "La carrera de perdedores");
+    finalRaceTo = parseOptionalRace(text(formData, "finalRaceTo"), "La carrera de la final");
+  } catch (error) {
+    return fail(error);
+  }
   const bracketSize = Number(text(formData, "bracketSize"));
   const resetFinal = formData.get("resetFinal") === "on";
+  const tableRaw = text(formData, "tableCount");
+  const tableCount = tableRaw === "" ? null : Number(tableRaw);
+  const autoAssignTables = formData.get("autoAssignTables") === "on";
+  const emailNotificationsEnabled = formData.get("emailNotificationsEnabled") === "on";
+  const preAlertGamesRemaining = Number(text(formData, "preAlertGamesRemaining") || "1");
+  if (![0, 1, 2].includes(preAlertGamesRemaining)) return { ok: false, message: "El pre-aviso tiene que ser 0, 1 o 2 juegos." };
+  if (tableCount != null && (!Number.isInteger(tableCount) || tableCount < 1 || tableCount > 32)) {
+    return { ok: false, message: "Las mesas tienen que ser de 1 a 32." };
+  }
   if (name.length < 2) return { ok: false, message: "Ponle nombre al torneo." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Elige la fecha." };
   if (!MODALITIES.some((item) => item.id === modality)) return { ok: false, message: "Elige la modalidad." };
@@ -71,6 +89,12 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
       venue,
       modality: modality as ModalityId,
       raceTo,
+      losersRaceTo,
+      finalRaceTo,
+      tableCount,
+      autoAssignTables,
+      emailNotificationsEnabled,
+      preAlertGamesRemaining,
       bracketSize,
       resetFinal,
     });
@@ -94,6 +118,7 @@ export async function addPlayerAction(_prev: ActionState, formData: FormData): P
       name,
       nickname: text(formData, "nickname"),
       phone: text(formData, "phone"),
+      email: text(formData, "email"),
       bracketNumber,
     });
     refresh(tournamentId);
@@ -113,6 +138,7 @@ export async function updatePlayerAction(formData: FormData) {
       name: text(formData, "name"),
       nickname: text(formData, "nickname"),
       phone: text(formData, "phone"),
+      email: text(formData, "email"),
       bracketNumber: rawNumber === "" ? null : Number(rawNumber),
     });
     refresh(tournamentId);
@@ -262,20 +288,63 @@ export async function updateDetailsAction(formData: FormData) {
   if (!Number.isInteger(raceTo) || raceTo < 1 || raceTo > 99) {
     redirect(`${back}?error=${encodeURIComponent("La carrera tiene que ser de 1 a 99.")}`);
   }
+  let losersRaceTo: number | null = null;
+  let finalRaceTo: number | null = null;
+  try {
+    losersRaceTo = parseOptionalRace(text(formData, "losersRaceTo"), "La carrera de perdedores");
+    finalRaceTo = parseOptionalRace(text(formData, "finalRaceTo"), "La carrera de la final");
+  } catch (error) {
+    redirect(`${back}?error=${encodeURIComponent(error instanceof Error ? error.message : "Carrera no válida.")}`);
+  }
   await updateTournamentDetails(tournamentId, {
     name,
     date: text(formData, "date"),
     venue: text(formData, "venue"),
     modality: text(formData, "modality"),
     raceTo,
+    losersRaceTo,
+    finalRaceTo,
+    tableCount: (() => {
+      const raw = text(formData, "tableCount");
+      if (!raw) return null;
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 1 || value > 32) {
+        redirect(`${back}?error=${encodeURIComponent("Las mesas tienen que ser de 1 a 32.")}`);
+      }
+      return value;
+    })(),
+    autoAssignTables: formData.get("autoAssignTables") === "on",
+    emailNotificationsEnabled: formData.get("emailNotificationsEnabled") === "on",
+    preAlertGamesRemaining: (() => {
+      const value = Number(text(formData, "preAlertGamesRemaining") || "1");
+      if (![0, 1, 2].includes(value)) {
+        redirect(`${back}?error=${encodeURIComponent("El pre-aviso tiene que ser 0, 1 o 2 juegos.")}`);
+      }
+      return value;
+    })(),
   });
   refresh(tournamentId);
 }
 
-export async function deleteTournamentAction(formData: FormData): Promise<void> {
+export async function sendTestEmailAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const to = text(formData, "to");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, message: "Escribe un correo válido." };
+  const { sendMail } = await import("@/lib/email");
+  const result = await sendMail({
+    to,
+    subject: "Prueba de Regio Pool Torneos",
+    text: "Este es un correo de prueba de Regio Pool Torneos. Si lo recibiste, el envío quedó bien.",
+    html: "<p>Este es un correo de prueba de <strong>Regio Pool Torneos</strong>. Si lo recibiste, el envío quedó bien.</p>",
+  });
+  if (!result.ok) return { ok: false, message: result.error };
+  return { ok: true, message: `Correo de prueba enviado a ${to}.` };
+}
+
+export async function deleteTournamentAction(formData: FormData) {
   await assertAdmin();
   const tournamentId = text(formData, "tournamentId");
-  if (!tournamentId) return;
   await deleteTournament(tournamentId);
   refresh();
+  redirect("/");
 }
