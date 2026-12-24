@@ -8,11 +8,12 @@ function person(
   names: Map<string, { name: string; nickname: string | null }>,
   score: number | null,
   winnerId: string | null,
+  waiting = "Por definir",
 ): PersonView {
   if (ref === BYE) {
     return { name: "Pase", score: null, winner: false, bye: true, pending: false };
   }
-  if (!ref) return { name: "Por definir", score: null, winner: false, bye: false, pending: true };
+  if (!ref) return { name: waiting, score: null, winner: false, bye: false, pending: true };
   const player = names.get(ref);
   return {
     name: player ? displayName(player) : "Jugador",
@@ -50,8 +51,8 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
       status,
       tableNumber: row?.tableNumber ?? null,
       players: [
-        person(runtime?.players[0] ?? null, names, showScore ? runtime?.scores[0] ?? null : null, runtime?.winnerId ?? null),
-        person(runtime?.players[1] ?? null, names, showScore ? runtime?.scores[1] ?? null : null, runtime?.winnerId ?? null),
+        person(runtime?.players[0] ?? null, names, showScore ? runtime?.scores[0] ?? null : null, runtime?.winnerId ?? null, node.slotLabels?.[0]),
+        person(runtime?.players[1] ?? null, names, showScore ? runtime?.scores[1] ?? null : null, runtime?.winnerId ?? null, node.slotLabels?.[1]),
       ],
       timer: row && status === "live" ? { elapsedMs: elapsedMs(row), running: row.timerRunning } : null,
       durationMs: row?.status === "done" ? row.durationMs : null,
@@ -142,8 +143,33 @@ export async function presentTournament(tournamentId: string) {
   const tokenRows = new Map(bundle.tournament.matches.map((row) => [row.matchKey, { scoreToken: row.scoreToken }]));
   const winners = roundsOf(bundle.def.winnersRounds);
   const losers = roundsOf(bundle.def.losersRounds);
+  const groups =
+    bundle.tournament.format === "groups_knockout"
+      ? [...new Set(bundle.tournament.matches.map((match) => match.groupCode).filter((code): code is string => Boolean(code)))]
+          .sort()
+          .map((code) => {
+            const ids = ["M1", "M2", "M3", "M4", "M5"].map((step) => `G-${code}-${step}`);
+            const matches = cardsFor(bundle, ids);
+            const first = bundle.state.matches[`G-${code}-M3`];
+            const second = bundle.state.matches[`G-${code}-M5`];
+            const nameOf = (id: string | null | undefined) => {
+              if (!id || id === BYE) return null;
+              const player = names.get(id);
+              return player ? displayName(player) : null;
+            };
+            return {
+              code,
+              matches,
+              first: first?.status === "complete" ? nameOf(first.winnerId) : null,
+              second: second?.status === "complete" ? nameOf(second.winnerId) : null,
+            };
+          })
+      : [];
   const grand = cardsFor(bundle, [bundle.def.grandFinalId, bundle.def.resetFinalId]);
-  attachScorer([...all, ...winners.flatMap((round) => round.matches), ...losers.flatMap((round) => round.matches), ...grand], tokenRows);
+  attachScorer(
+    [...all, ...winners.flatMap((round) => round.matches), ...losers.flatMap((round) => round.matches), ...grand, ...groups.flatMap((group) => group.matches)],
+    tokenRows,
+  );
 
   const timed = all.filter((match) => match.status === "done" && match.durationMs != null);
   const averageMs = timed.length ? timed.reduce((sum, match) => sum + (match.durationMs ?? 0), 0) / timed.length : null;
@@ -153,6 +179,7 @@ export async function presentTournament(tournamentId: string) {
     winners,
     losers,
     grand,
+    groups,
     live: all.filter((match) => match.status === "live"),
     ready: all
       .filter((match) => match.status === "ready")

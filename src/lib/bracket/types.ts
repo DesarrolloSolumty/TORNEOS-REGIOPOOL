@@ -2,7 +2,7 @@ export const BYE = "BYE";
 
 export type BracketSize = 16 | 32 | 64;
 
-export type Side = "winners" | "losers" | "grand" | "reset";
+export type Side = "winners" | "losers" | "grand" | "reset" | "group" | "knockout" | "final";
 
 export type MatchStatus = "pending" | "ready" | "complete";
 
@@ -39,6 +39,7 @@ export interface MatchNode {
   eliminatesToPlace: PlaceBand | null;
   /** Texto del que cae de ganadores, p. ej. "Perdedor B2". */
   dropLabel: string | null;
+  slotLabels?: [string, string];
 }
 
 export interface RoundMeta {

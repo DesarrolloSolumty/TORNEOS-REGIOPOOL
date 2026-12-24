@@ -18,6 +18,15 @@ describe("carreras por lado", () => {
     expect(raceLabel({ raceTo: 7, losersRaceTo: 5 })).toBe("Ganadores a 7 · Perdedores a 5");
   });
 
+  it("en grupos usa la carrera de cada fase", () => {
+    const groups = { raceTo: 7, format: "groups_knockout", raceToGroups: 4, raceToKnockout: 6, finalRaceTo: 8 };
+    expect(raceToForMatch(groups, "group")).toBe(4);
+    expect(raceToForMatch(groups, "knockout")).toBe(6);
+    expect(raceToForMatch(groups, "final")).toBe(8);
+    expect(raceToForMatch({ raceTo: 7, format: "groups_knockout" }, "group")).toBe(7);
+    expect(raceLabel(groups)).toBe("Grupos a 4 · Eliminación a 6 · Final a 8");
+  });
+
   it("en perdedores gana quien llega a esa carrera, no a la de ganadores", () => {
     expect(winnerSide(5, 3, 5)).toBe(0);
     expect(winnerSide(5, 3, 7)).toBeNull();

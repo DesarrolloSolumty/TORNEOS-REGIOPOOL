@@ -12,7 +12,7 @@ export type QueueMatch = {
   matchIndex: number;
 };
 
-const SIDE_ORDER: Record<string, number> = { winners: 0, losers: 1, grand: 2, reset: 3 };
+const SIDE_ORDER: Record<string, number> = { group: 0, winners: 0, losers: 1, knockout: 1, grand: 2, final: 2, reset: 3 };
 
 export function isQueued(match: QueueMatch): boolean {
   if (match.auto || match.status === "live" || match.status === "done") return false;

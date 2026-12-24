@@ -2,15 +2,33 @@ export type RaceFields = {
   raceTo: number;
   losersRaceTo?: number | null;
   finalRaceTo?: number | null;
+  format?: string | null;
+  raceToGroups?: number | null;
+  raceToKnockout?: number | null;
 };
 
 export function raceToForMatch(tournament: RaceFields, side: string): number {
+  if (side === "group") return tournament.raceToGroups ?? tournament.raceTo;
+  if (side === "knockout") return tournament.raceToKnockout ?? tournament.raceTo;
+  if (side === "final") return tournament.finalRaceTo ?? tournament.raceTo;
   if (side === "losers") return tournament.losersRaceTo ?? tournament.raceTo;
   if (side === "grand" || side === "reset") return tournament.finalRaceTo ?? tournament.raceTo;
   return tournament.raceTo;
 }
 
+export const matchRaceTo = raceToForMatch;
+
 export function raceLabel(tournament: RaceFields): string {
+  if (tournament.format === "groups_knockout") {
+    const groups = tournament.raceToGroups ?? tournament.raceTo;
+    const knockout = tournament.raceToKnockout ?? tournament.raceTo;
+    const finalRace = tournament.finalRaceTo ?? tournament.raceTo;
+    if (groups === knockout && groups === finalRace) return `Carrera a ${groups}`;
+    const parts = [`Grupos a ${groups}`];
+    if (knockout !== groups) parts.push(`Eliminación a ${knockout}`);
+    if (finalRace !== groups) parts.push(`Final a ${finalRace}`);
+    return parts.join(" · ");
+  }
   const winners = tournament.raceTo;
   const losers = tournament.losersRaceTo ?? tournament.raceTo;
   const finalRace = tournament.finalRaceTo ?? tournament.raceTo;

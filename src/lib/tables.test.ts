@@ -29,6 +29,16 @@ describe("mesas automáticas", () => {
     expect(ordered.map((item) => item.id)).toEqual(["early", "loser", "late"]);
   });
 
+  it("en grupos pone primero las aperturas y al final la eliminación", () => {
+    const ordered = queueOrder([
+      match({ id: "ko", side: "knockout", roundIndex: 11, matchIndex: 0 }),
+      match({ id: "m5", side: "group", roundIndex: 2, matchIndex: 0 }),
+      match({ id: "m3", side: "group", roundIndex: 1, matchIndex: 0 }),
+      match({ id: "m1", side: "group", roundIndex: 0, matchIndex: 0 }),
+    ]);
+    expect(ordered.map((item) => item.id)).toEqual(["m1", "m3", "m5", "ko"]);
+  });
+
   it("al empezar reparte las mesas libres a los primeros de la fila", () => {
     const plan = planTableAssignments(2, true, [
       match({ id: "a", matchIndex: 0 }),
