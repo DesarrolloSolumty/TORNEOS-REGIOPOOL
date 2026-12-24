@@ -21,6 +21,9 @@ model Tournament {
   autoAssignTables Boolean  @default(true)
   emailNotificationsEnabled Boolean @default(true)
   preAlertGamesRemaining Int @default(1)
+  format           String   @default("double_elimination")
+  raceToGroups     Int?
+  raceToKnockout   Int?
   bracketSize      Int
   resetFinal       Boolean  @default(false)
   resetTriggered   Boolean  @default(false)
@@ -59,6 +62,8 @@ model Match {
   tournament         Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   matchKey           String
   side               String
+  bracket            String?
+  groupCode          String?
   roundIndex         Int
   roundCode          String
   matchIndex         Int
