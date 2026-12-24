@@ -11,6 +11,8 @@ export function CreateForm() {
   const [state, setState] = useState<{ ok: boolean; message?: string }>({ ok: true });
   const [pending, start] = useTransition();
   const [size, setSize] = useState(16);
+  const [format, setFormat] = useState("double_elimination");
+  const groups = format === "groups_knockout";
 
   return (
     <form
@@ -38,6 +40,21 @@ export function CreateForm() {
           <input className={`${inputClass} mt-1 font-normal`} name="venue" placeholder="Billar, colonia, ciudad" />
         </label>
       </div>
+      <fieldset>
+        <legend className="text-sm font-semibold">Formato</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {[
+            ["double_elimination", "Doble eliminación", "Cuadro de ganadores y perdedores."],
+            ["groups_knockout", "Grupos de 4 + Eliminación directa", "5 partidos por grupo y luego eliminación directa."],
+          ].map(([value, label, hint]) => (
+            <label key={value} className={`cursor-pointer rounded-2xl border px-4 py-3 ${format === value ? "border-felt bg-ok-soft" : "border-line bg-card"}`}>
+              <input className="sr-only" type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} />
+              <span className="block font-semibold">{label}</span>
+              <span className="mt-1 block text-xs text-muted">{hint}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Modalidad
@@ -50,20 +67,33 @@ export function CreateForm() {
           </select>
         </label>
         <label className="block text-sm font-semibold">
-          Carrera ganadores
+          {groups ? "Carrera fase de grupos" : "Carrera ganadores"}
           <input className={`${inputClass} mt-1 font-normal`} name="raceTo" type="number" min={1} max={99} defaultValue={5} required />
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">
-          Carrera perdedores
-          <input className={`${inputClass} mt-1 font-normal`} name="losersRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
-        </label>
-        <label className="block text-sm font-semibold">
-          Carrera final
-          <input className={`${inputClass} mt-1 font-normal`} name="finalRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
-        </label>
-      </div>
+      {groups ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">
+            Carrera eliminación directa
+            <input className={`${inputClass} mt-1 font-normal`} name="raceToKnockout" type="number" min={1} max={99} placeholder="Igual que grupos" />
+          </label>
+          <label className="block text-sm font-semibold">
+            Carrera final
+            <input className={`${inputClass} mt-1 font-normal`} name="finalRaceTo" type="number" min={1} max={99} placeholder="Igual que grupos" />
+          </label>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">
+            Carrera perdedores
+            <input className={`${inputClass} mt-1 font-normal`} name="losersRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
+          </label>
+          <label className="block text-sm font-semibold">
+            Carrera final
+            <input className={`${inputClass} mt-1 font-normal`} name="finalRaceTo" type="number" min={1} max={99} placeholder="Igual que ganadores" />
+          </label>
+        </div>
+      )}
       <fieldset>
         <legend className="text-sm font-semibold">Tamaño del cuadro</legend>
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -71,7 +101,7 @@ export function CreateForm() {
             <label key={option} className={`cursor-pointer rounded-2xl border px-3 py-4 text-center ${size === option ? "border-felt bg-ok-soft" : "border-line bg-card"}`}>
               <input className="sr-only" type="radio" name="bracketSize" value={option} checked={size === option} onChange={() => setSize(option)} />
               <span className="font-display text-3xl font-semibold">{option}</span>
-              <span className="mt-1 block text-xs text-muted">jugadores</span>
+              <span className="mt-1 block text-xs text-muted">{groups ? `${option / 4} grupos` : "jugadores"}</span>
             </label>
           ))}
         </div>
@@ -104,15 +134,17 @@ export function CreateForm() {
           <option value="2">2 juegos</option>
         </select>
       </label>
-      <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
-        <input type="checkbox" name="resetFinal" className="mt-1 size-4 accent-felt" />
-        <span>
-          <span className="font-semibold">Revancha de la gran final</span>
-          <span className="mt-1 block text-muted">
-            Apagada por defecto: una sola final. Si la enciendes y gana el que viene de perdedores, se juega otro partido (la línea punteada de la hoja).
+      {groups ? null : (
+        <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
+          <input type="checkbox" name="resetFinal" className="mt-1 size-4 accent-felt" />
+          <span>
+            <span className="font-semibold">Revancha de la gran final</span>
+            <span className="mt-1 block text-muted">
+              Apagada por defecto: una sola final. Si la enciendes y gana el que viene de perdedores, se juega otro partido (la línea punteada de la hoja).
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      )}
       {state.ok === false ? <p className="text-sm font-semibold text-danger">{state.message}</p> : null}
       <button type="submit" disabled={pending} className="rounded-full bg-felt px-5 py-3 font-semibold text-white hover:bg-felt-dark disabled:opacity-60">
         {pending ? "Creando…" : "Crear torneo"}
@@ -125,14 +157,17 @@ export function AddPlayerForm({
   tournamentId,
   bracketSize,
   taken,
+  format = "double_elimination",
 }: {
   tournamentId: string;
   bracketSize: number;
   taken: number[];
+  format?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [groupHint, setGroupHint] = useState<string | null>(null);
 
   return (
     <form
@@ -168,7 +203,26 @@ export function AddPlayerForm({
       <input type="hidden" name="tournamentId" value={tournamentId} />
       <label className="text-sm font-semibold">
         Número en el bracket
-        <input className={`${inputClass} mt-1 font-normal`} name="bracketNumber" type="number" required min={1} max={bracketSize} inputMode="numeric" placeholder="1" />
+        <input
+          className={`${inputClass} mt-1 font-normal`}
+          name="bracketNumber"
+          type="number"
+          required
+          min={1}
+          max={bracketSize}
+          inputMode="numeric"
+          placeholder="1"
+          onChange={(event) => {
+            const number = Number(event.target.value);
+            if (format !== "groups_knockout" || !Number.isInteger(number) || number < 1) {
+              setGroupHint(null);
+              return;
+            }
+            const code = "ABCDEFGHIJKLMNOP"[Math.floor((number - 1) / 4)] ?? "?";
+            setGroupHint(`#${number} → Grupo ${code}`);
+          }}
+        />
+        {groupHint ? <span className="mt-1 block text-xs font-semibold text-felt">{groupHint}</span> : null}
       </label>
       <label className="text-sm font-semibold">
         Nombre

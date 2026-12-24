@@ -71,13 +71,23 @@ export default async function DatosPage({
             </select>
           </label>
           <label className="text-sm font-semibold">
-            Carrera ganadores
+            {tournament.format === "groups_knockout" ? "Carrera fase de grupos" : "Carrera ganadores"}
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceTo" min={1} max={99} defaultValue={tournament.raceTo} />
           </label>
-          <label className="text-sm font-semibold">
-            Carrera perdedores
-            <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
-          </label>
+          {tournament.format === "groups_knockout" ? (
+            <>
+              <input type="hidden" name="raceToGroups" value={tournament.raceToGroups ?? tournament.raceTo} />
+              <label className="text-sm font-semibold">
+                Carrera eliminación directa
+                <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceToKnockout" min={1} max={99} defaultValue={tournament.raceToKnockout ?? ""} placeholder="Igual que grupos" />
+              </label>
+            </>
+          ) : (
+            <label className="text-sm font-semibold">
+              Carrera perdedores
+              <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
+            </label>
+          )}
           <label className="text-sm font-semibold">
             Carrera final
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="finalRaceTo" min={1} max={99} defaultValue={tournament.finalRaceTo ?? ""} placeholder="Igual que ganadores" />
@@ -116,7 +126,7 @@ export default async function DatosPage({
           players={tournament.players.length}
         />
         <ResultsTable tournamentId={id} rows={view.prizeRows} />
-        {tournament.status !== "draft" && !finalStarted ? (
+        {tournament.format !== "groups_knockout" && tournament.status !== "draft" && !finalStarted ? (
           <form action={setResetAction} className="rounded-3xl border border-line bg-card p-4 text-sm">
             <input type="hidden" name="tournamentId" value={id} />
             <label className="flex items-start gap-3">

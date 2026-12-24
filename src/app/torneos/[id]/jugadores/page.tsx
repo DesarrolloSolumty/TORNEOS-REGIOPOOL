@@ -10,6 +10,7 @@ import {
 import { AddPlayerForm } from "@/components/tournament-forms";
 import { MODALITIES, modalityLabel } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
+import { groupOf } from "@/lib/groups/engine";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,10 @@ export default async function PlayersPage({
         <div>
           <h1 className="font-display text-4xl font-semibold">Jugadores</h1>
           <p className="mt-1 text-muted">
-            {tournament.players.length} de {tournament.bracketSize}. El número de la tómbola es la línea: 1 arriba, {tournament.bracketSize} abajo.
+            {tournament.players.length} de {tournament.bracketSize}.{" "}
+            {tournament.format === "groups_knockout"
+              ? "El número de la tómbola arma el grupo: 1–4 Grupo A, 5–8 Grupo B, y así."
+              : `El número de la tómbola es la línea: 1 arriba, ${tournament.bracketSize} abajo.`}
           </p>
         </div>
         {!draft ? (
@@ -84,13 +88,23 @@ export default async function PlayersPage({
           </select>
         </label>
           <label className="text-sm font-semibold">
-            Carrera ganadores
+            {tournament.format === "groups_knockout" ? "Carrera fase de grupos" : "Carrera ganadores"}
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceTo" min={1} max={99} defaultValue={tournament.raceTo} />
           </label>
-          <label className="text-sm font-semibold">
-            Carrera perdedores
-            <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
-          </label>
+          {tournament.format === "groups_knockout" ? (
+            <>
+              <input type="hidden" name="raceToGroups" value={tournament.raceToGroups ?? tournament.raceTo} />
+              <label className="text-sm font-semibold">
+                Carrera eliminación directa
+                <input className={`${inputClass} mt-1 font-normal`} type="number" name="raceToKnockout" min={1} max={99} defaultValue={tournament.raceToKnockout ?? ""} placeholder="Igual que grupos" />
+              </label>
+            </>
+          ) : (
+            <label className="text-sm font-semibold">
+              Carrera perdedores
+              <input className={`${inputClass} mt-1 font-normal`} type="number" name="losersRaceTo" min={1} max={99} defaultValue={tournament.losersRaceTo ?? ""} placeholder="Igual que ganadores" />
+            </label>
+          )}
           <label className="text-sm font-semibold">
             Carrera final
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="finalRaceTo" min={1} max={99} defaultValue={tournament.finalRaceTo ?? ""} placeholder="Igual que ganadores" />
@@ -148,7 +162,7 @@ export default async function PlayersPage({
       </p>
 
       {draft && tournament.players.length < tournament.bracketSize ? (
-        <AddPlayerForm tournamentId={id} bracketSize={tournament.bracketSize} taken={taken} />
+        <AddPlayerForm tournamentId={id} bracketSize={tournament.bracketSize} taken={taken} format={tournament.format} />
       ) : null}
 
       <ol className="space-y-3">
@@ -197,6 +211,9 @@ export default async function PlayersPage({
             </form>
             {player.phone || player.email ? (
               <p className="mt-2 text-xs text-muted">{[player.phone, player.email].filter(Boolean).join(" · ")}</p>
+            ) : null}
+            {tournament.format === "groups_knockout" && player.bracketNumber ? (
+              <p className="mt-2 text-sm font-semibold text-felt">#{player.bracketNumber} → Grupo {groupOf(player.bracketNumber).code}</p>
             ) : null}
             {draft ? (
               <div className="mt-3 flex flex-wrap gap-2">

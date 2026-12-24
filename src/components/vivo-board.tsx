@@ -44,7 +44,7 @@ export function VivoBoard({
   live: MatchRow[];
   ready: MatchRow[];
   done: MatchRow[];
-  rounds: { title: string; matches: MatchRow[] }[];
+  rounds: { title: string; note?: string; matches: MatchRow[] }[];
   standings: Standing[];
 }) {
   const router = useRouter();
@@ -122,6 +122,7 @@ export function VivoBoard({
               </button>
             ))}
           </div>
+          {shown?.note ? <p className="mt-3 text-sm font-semibold text-felt">{shown.note}</p> : null}
           {shown ? <MatchList rows={shown.matches} empty="Sin partidos." showScore /> : null}
         </div>
       ) : null}
@@ -137,7 +138,7 @@ function MatchList({ rows, empty, showScore = false }: { rows: MatchRow[]; empty
         <li key={row.key} className="rounded-3xl border border-line bg-card p-4">
           <div className="flex items-baseline justify-between gap-2">
             <p className="font-display text-xl font-semibold">{row.label}</p>
-            <p className="text-sm text-muted">{row.mesa ? `Mesa ${row.mesa}` : row.round}</p>
+            <p className="text-sm text-muted">{row.mesa ? `${row.round} · Mesa ${row.mesa}` : row.round}</p>
           </div>
           <p className="mt-2 flex justify-between gap-3">
             <span>{row.name0}</span>

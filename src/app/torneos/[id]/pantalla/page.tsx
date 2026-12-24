@@ -39,6 +39,8 @@ export default async function PantallaPage({
       losers={view.losers}
       winners={view.winners}
       grand={view.grand}
+      groups={view.groups}
+      format={view.bundle.tournament.format}
       initialRotar={initialRotar}
       initialView={initialView}
     />

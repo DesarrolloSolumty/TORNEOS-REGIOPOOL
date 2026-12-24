@@ -18,7 +18,7 @@ export default async function HomePage() {
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-felt">Billar amateur</p>
-          <h1 className="mt-1 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Torneos de doble eliminación</h1>
+          <h1 className="mt-1 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Torneos de billar</h1>
           <p className="mt-3 max-w-2xl text-muted">
             Arma el cuadro, anota las carreras y deja el tablero en la tele. Sin cuentas: quien esté en la misma red puede verlo.
           </p>
@@ -53,7 +53,7 @@ export default async function HomePage() {
                   </div>
                   <h2 className="mt-2 font-display text-2xl font-semibold">{tournament.name}</h2>
                   <p className="mt-1 text-sm text-muted">
-                    {modalityLabel(tournament.modality)} · {raceLabel(tournament)} · cuadro de {tournament.bracketSize}
+                    {tournament.format === "groups_knockout" ? "Grupos de 4 + eliminación" : "Doble eliminación"} · {modalityLabel(tournament.modality)} · {raceLabel(tournament)} · {tournament.bracketSize} jugadores
                   </p>
                   {tournament.venue ? <p className="mt-1 text-sm">{tournament.venue}</p> : null}
                   <p className="mt-4 text-sm font-semibold">

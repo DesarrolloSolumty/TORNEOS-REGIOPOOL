@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { BracketBoard } from "@/components/bracket-board";
+import { GroupsBoard } from "@/components/groups-board";
 import { FullSheet } from "@/components/full-sheet";
 import { MatchCard } from "@/components/match-cards";
 import { StandingsList } from "@/components/standings-panel";
@@ -35,6 +36,19 @@ export default async function BracketPage({
         <Link href={`/torneos/${id}/jugadores`} className="mt-4 inline-flex rounded-full bg-felt px-5 py-2.5 font-semibold text-white">
           Ir a jugadores
         </Link>
+      </main>
+    );
+  }
+
+  if (view.bundle.tournament.format === "groups_knockout") {
+    return (
+      <main className="space-y-4">
+        <AutoRefresh />
+        <header>
+          <h1 className="font-display text-4xl font-semibold">Grupos y eliminación</h1>
+          <p className="text-sm text-muted">Cada grupo juega 5 partidos. Pasan el 1° y el 2° al cuadro de eliminación directa.</p>
+        </header>
+        <GroupsBoard groups={view.groups} knockout={view.winners} zoom={view.bundle.def.size >= 64 ? 0.4 : 0.62} />
       </main>
     );
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { GroupsBoard } from "@/components/groups-board";
 import { MatchWall } from "@/components/match-wall";
 import { formatClock, displayName } from "@/lib/bracket/format";
 import { formatDate, modalityLabel } from "@/lib/catalog";
@@ -104,6 +105,11 @@ export default async function DashboardPage({
         standings={view.standings}
         datosHref={`/torneos/${id}/datos`}
       />
+      {tournament.format === "groups_knockout" ? (
+        <div className="mt-6">
+          <GroupsBoard groups={view.groups} knockout={view.winners} />
+        </div>
+      ) : null}
     </main>
   );
 }

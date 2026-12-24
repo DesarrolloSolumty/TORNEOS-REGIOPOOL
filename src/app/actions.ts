@@ -68,6 +68,13 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
   }
   const bracketSize = Number(text(formData, "bracketSize"));
   const resetFinal = formData.get("resetFinal") === "on";
+  const format = text(formData, "format") === "groups_knockout" ? "groups_knockout" : "double_elimination";
+  let raceToKnockout: number | null = null;
+  try {
+    raceToKnockout = parseOptionalRace(text(formData, "raceToKnockout"), "La carrera de eliminación directa");
+  } catch (error) {
+    return fail(error);
+  }
   const tableRaw = text(formData, "tableCount");
   const tableCount = tableRaw === "" ? null : Number(tableRaw);
   const autoAssignTables = formData.get("autoAssignTables") === "on";
@@ -97,6 +104,9 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
       preAlertGamesRemaining,
       bracketSize,
       resetFinal,
+      format,
+      raceToGroups: format === "groups_knockout" ? raceTo : null,
+      raceToKnockout,
     });
   } catch (error) {
     return fail(error);
@@ -304,6 +314,14 @@ export async function updateDetailsAction(formData: FormData) {
     raceTo,
     losersRaceTo,
     finalRaceTo,
+    raceToGroups: formData.has("raceToKnockout") ? raceTo : null,
+    raceToKnockout: (() => {
+      try {
+        return parseOptionalRace(text(formData, "raceToKnockout"), "La carrera de eliminación directa");
+      } catch {
+        return null;
+      }
+    })(),
     tableCount: (() => {
       const raw = text(formData, "tableCount");
       if (!raw) return null;
