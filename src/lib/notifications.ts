@@ -1,6 +1,6 @@
 import { displayName } from "@/lib/bracket/format";
 import { prisma } from "@/lib/db";
-import { escapeHtml, sendMail, smtpSettings } from "@/lib/email";
+import { emailSettings, escapeHtml, sendMail } from "@/lib/email";
 import { appBaseUrl, scorerUrl } from "@/lib/lan";
 import { raceToForMatch } from "@/lib/race";
 import { queueOrder } from "@/lib/tables";
@@ -30,7 +30,7 @@ function wrap(title: string, body: string): string {
 
 export async function notifyMatchAssigned(notice: MatchAssignedNotice): Promise<void> {
   try {
-    if (!smtpSettings().enabled) return;
+    if (!emailSettings().enabled) return;
     const match = await prisma.match.findFirst({
       where: { tournamentId: notice.tournamentId, matchKey: notice.matchKey },
       include: { tournament: true },
@@ -74,7 +74,7 @@ export async function notifyMatchAssigned(notice: MatchAssignedNotice): Promise<
 
 export async function checkAndSendPreAlerts(tournamentId: string): Promise<void> {
   try {
-    if (!smtpSettings().enabled) return;
+    if (!emailSettings().enabled) return;
     const tournament = await prisma.tournament.findUnique({
       where: { id: tournamentId },
       include: { matches: true, players: true },
