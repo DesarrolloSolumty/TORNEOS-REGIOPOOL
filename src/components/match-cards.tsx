@@ -16,11 +16,13 @@ export function MatchCard({
   large = false,
   quiet = false,
   fitCell = false,
+  onRepeat,
 }: {
   match: MatchCardView;
   large?: boolean;
   quiet?: boolean;
   fitCell?: boolean;
+  onRepeat?: () => void;
 }) {
   const live = match.status === "live";
   return (
@@ -82,6 +84,15 @@ export function MatchCard({
           {match.assignedNotified && match.preAlertNotified ? " " : ""}
           {match.preAlertNotified ? "Pre-aviso enviado." : ""}
         </p>
+      ) : null}
+      {onRepeat && live ? (
+        <button
+          type="button"
+          onClick={onRepeat}
+          className="mt-1 w-fit rounded-full border border-line px-2.5 py-0.5 text-[11px] font-semibold text-felt"
+        >
+          Re-cantar
+        </button>
       ) : null}
       {!quiet && !fitCell && match.scorerUrl && (match.status === "live" || match.status === "ready") ? (
         <ShareMatch

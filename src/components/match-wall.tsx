@@ -23,6 +23,7 @@ export function MatchWall({
   quiet = false,
   fill = false,
   datosHref,
+  onRepeat,
 }: {
   live: MatchCardView[];
   ready: MatchCardView[];
@@ -32,10 +33,11 @@ export function MatchWall({
   quiet?: boolean;
   fill?: boolean;
   datosHref?: string;
+  onRepeat?: (match: MatchCardView) => void;
 }) {
   const groups = placeGroups(standings);
   const active = standings.filter((row) => row.kind === "active").length;
-  if (fill) return <TvWall live={live} ready={ready} done={done} byes={byes} standings={standings} />;
+  if (fill) return <TvWall live={live} ready={ready} done={done} byes={byes} standings={standings} onRepeat={onRepeat} />;
 
   return (
     <div className={fill ? "flex h-full min-h-0 flex-col gap-3" : "space-y-4"}>
@@ -97,7 +99,7 @@ export function MatchWall({
       ) : null}
       {quiet || !datosHref ? null : (
         <p className="text-sm text-muted">
-          Bolsa, premios y revancha están en{" "}
+          Bolsa y premios están en{" "}
           <Link href={datosHref} className="font-semibold text-felt">
             Datos
           </Link>

@@ -22,12 +22,14 @@ export function TvWall({
   done,
   byes,
   standings,
+  onRepeat,
 }: {
   live: MatchCardView[];
   ready: MatchCardView[];
   done: MatchCardView[];
   byes: number;
   standings: StandingView[];
+  onRepeat?: (match: MatchCardView) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 800, h: 420 });
@@ -89,7 +91,7 @@ export function TvWall({
               }}
             >
               {visible.map((match) => (
-                <MatchCard key={match.matchKey} match={match} quiet fitCell />
+                <MatchCard key={match.matchKey} match={match} quiet fitCell onRepeat={onRepeat ? () => onRepeat(match) : undefined} />
               ))}
             </div>
           )}

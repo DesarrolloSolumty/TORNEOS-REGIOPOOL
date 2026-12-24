@@ -5,7 +5,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { qrIsOpen, subscribeQr } from "@/components/qr-overlay";
 import { FullSheet } from "@/components/full-sheet";
 import { BracketBoard } from "@/components/bracket-board";
+import { GroupsBoard } from "@/components/groups-board";
 import { MatchWall } from "@/components/match-wall";
+import { TvVoiceBanner, TvVoiceControls, useTvVoice } from "@/components/tv-voice";
 import type { MatchCardView, RoundView, StandingView } from "@/lib/view";
 
 const OPTIONS = [0, 15, 30, 45, 60];
@@ -34,6 +36,8 @@ export function TvStage({
   losers,
   winners,
   grand,
+  groups = [],
+  format = "double_elimination",
   initialRotar = 0,
   initialView = "tablero",
 }: {
@@ -48,6 +52,8 @@ export function TvStage({
   losers: RoundView[];
   winners: RoundView[];
   grand: MatchCardView[];
+  groups?: { code: string; matches: MatchCardView[]; first: string | null; second: string | null }[];
+  format?: string;
   initialRotar?: number;
   initialView?: "tablero" | "cuadro";
 }) {
@@ -58,6 +64,7 @@ export function TvStage({
     () => initialRotar,
   );
   const qrOpen = useSyncExternalStore(subscribeQr, qrIsOpen, () => false);
+  const voice = useTvVoice(live);
 
   useEffect(() => {
     if (!seconds || qrOpen) return;
@@ -78,7 +85,16 @@ export function TvStage({
         <div className="min-w-0">
           <p className="truncate font-display text-2xl font-semibold">{title}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <TvVoiceControls
+            supported={voice.supported}
+            wanted={voice.wanted}
+            unlocked={voice.unlocked}
+            repeat={voice.repeat}
+            onToggle={() => void voice.toggleVoice()}
+            onTest={() => void voice.testVoice()}
+            onRepeat={voice.toggleRepeat}
+          />
           <button type="button" className={`rounded-full px-4 py-2 text-sm font-semibold ${view === "tablero" ? "bg-felt text-white" : "border border-line"}`} onClick={() => setView("tablero")}>
             Tablero
           </button>
@@ -105,9 +121,14 @@ export function TvStage({
           </Link>
         </div>
       </header>
+      <TvVoiceBanner text={voice.speaking} />
       <div className="min-h-0 flex-1 overflow-hidden px-4 pb-3">
         {view === "tablero" ? (
-          <MatchWall live={live} ready={ready} done={done} byes={byes} standings={standings} quiet fill />
+          <MatchWall live={live} ready={ready} done={done} byes={byes} standings={standings} quiet fill onRepeat={voice.repeatMatch} />
+        ) : format === "groups_knockout" ? (
+          <div className="h-full overflow-auto">
+            <GroupsBoard groups={groups} knockout={winners} zoom={size >= 64 ? 0.35 : 0.5} />
+          </div>
         ) : size === 16 ? (
           <FullSheet losers={losers} winners={winners} grand={grand} fit controls={false} />
         ) : (

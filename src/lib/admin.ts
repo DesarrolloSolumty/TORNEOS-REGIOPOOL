@@ -24,6 +24,7 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === "/" || pathname === "/acceso") return true;
   if (pathname.startsWith("/marcador/") || pathname.startsWith("/api/marcador/")) return true;
   if (/^\/api\/torneos\/[^/]+\/revision\/?$/.test(pathname)) return true;
+  if (pathname === "/api/tts" || pathname === "/api/tts/") return true;
   if (/^\/torneos\/[^/]+\/pantalla\/?$/.test(pathname)) return true;
   if (/^\/torneos\/[^/]+\/bracket\/?$/.test(pathname)) return true;
   if (/^\/torneos\/[^/]+\/vivo\/?$/.test(pathname)) return true;
