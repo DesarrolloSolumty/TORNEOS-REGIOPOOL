@@ -112,6 +112,70 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+:root {
+  --rp-live-bg: color-mix(in srgb, var(--rp-felt) 10%, var(--rp-card));
+  --rp-winner-bg: var(--rp-ok-soft);
+}
+
+html[data-theme="dark"] {
+  --rp-winner-bg: color-mix(in srgb, var(--rp-felt) 18%, transparent);
+}
+
+.rp-match {
+  border: 1px solid var(--rp-line);
+  background: var(--rp-card);
+}
+
+.rp-match-live {
+  border: 1.5px solid var(--rp-felt);
+  border-left: 4px solid var(--rp-felt);
+  background: var(--rp-live-bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rp-felt) 16%, transparent);
+}
+
+.rp-match-ready {
+  border-color: color-mix(in srgb, var(--rp-gold) 70%, var(--rp-line));
+  border-left: 3px solid var(--rp-gold);
+  background: var(--rp-card);
+}
+
+.rp-match-done,
+.rp-match-bye {
+  border-color: var(--rp-line);
+  background: var(--rp-card);
+}
+
+.rp-match-wait {
+  border: 1px dashed var(--rp-line);
+  background: color-mix(in srgb, var(--rp-cloth) 60%, var(--rp-card));
+  opacity: 0.75;
+}
+
+.rp-winner-row {
+  background: var(--rp-winner-bg);
+  border-left: 3px solid var(--rp-felt);
+  font-weight: 700;
+}
+
+.rp-loser-row {
+  color: var(--rp-muted);
+  opacity: 0.65;
+}
+
+.rp-pulse {
+  animation: rp-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes rp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .live-grid {
   display: grid;
   gap: 1rem;

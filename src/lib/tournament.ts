@@ -30,6 +30,7 @@ import {
   seatGroups,
   type GroupMatch,
 } from "./groups/engine";
+import { buildSingleElimination, replaySingle, seatSingle } from "./single/engine";
 import type { BracketSize, MatchNode, Side } from "./bracket/types";
 
 export type TournamentBundle = {
@@ -89,6 +90,7 @@ export async function loadBundle(tournamentId: string): Promise<TournamentBundle
   if (!tournament) return null;
   if (!isBracketSize(tournament.bracketSize)) throw new Error("Tamaño de cuadro no válido.");
   if (tournament.format === "groups_knockout") return groupsBundle(tournament);
+  if (tournament.format === "single_elimination") return singleBundle(tournament);
   const def = generateBracket(tournament.bracketSize);
   const state = blankState(def, tournament.resetFinal);
   state.resetTriggered = tournament.resetTriggered;
@@ -175,6 +177,32 @@ function stateFromGroups(matches: GroupMatch[], tournament: TournamentBundle["to
     };
   }
   return state;
+}
+
+function singleFromRows(tournament: TournamentBundle["tournament"]): GroupMatch[] {
+  const matches = buildSingleElimination(tournament.bracketSize);
+  if (tournament.matches.length === 0) return matches;
+  for (const match of matches) {
+    const row = tournament.matches.find((item) => item.matchKey === match.key);
+    if (!row) continue;
+    match.slot0 = slotRef(row.slot0PlayerId, row.slot0Bye);
+    match.slot1 = slotRef(row.slot1PlayerId, row.slot1Bye);
+    match.score0 = row.score0;
+    match.score1 = row.score1;
+    match.winnerId = row.winnerBye ? BYE : row.winnerId;
+    match.auto = row.auto;
+    match.status = match.winnerId ? "done" : match.slot0 && match.slot1 ? "ready" : "pending";
+  }
+  return matches;
+}
+
+function singleBundle(tournament: TournamentBundle["tournament"]): TournamentBundle {
+  const matches = singleFromRows(tournament);
+  return {
+    tournament,
+    def: definitionFromGroups(tournament.bracketSize as 8 | 16 | 32 | 64, matches),
+    state: stateFromGroups(matches, tournament),
+  };
 }
 
 function groupsBundle(tournament: TournamentBundle["tournament"]): TournamentBundle {
@@ -444,11 +472,19 @@ export async function createTournament(input: {
   bracketSize: number;
   resetFinal: boolean;
   format?: string;
+  mode?: string;
   raceToGroups?: number | null;
   raceToKnockout?: number | null;
 }) {
-  if (!isBracketSize(input.bracketSize)) throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
-  const format = input.format === "groups_knockout" ? "groups_knockout" : "double_elimination";
+  const format = input.format === "groups_knockout" ? "groups_knockout" : input.format === "single_elimination" ? "single_elimination" : "double_elimination";
+  const mode = input.mode === "express" ? "express" : "full";
+  if (format === "single_elimination") {
+    if (input.bracketSize !== 8 && input.bracketSize !== 16 && input.bracketSize !== 32) {
+      throw new Error("La eliminación directa es de 8, 16 o 32.");
+    }
+  } else if (!isBracketSize(input.bracketSize) || input.bracketSize === 8) {
+    throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
+  }
   return prisma.tournament.create({
     data: {
       name: input.name,
@@ -459,14 +495,15 @@ export async function createTournament(input: {
       losersRaceTo: format === "groups_knockout" ? null : input.losersRaceTo ?? null,
       finalRaceTo: input.finalRaceTo ?? null,
       format,
+      mode,
       raceToGroups: format === "groups_knockout" ? input.raceToGroups ?? null : null,
       raceToKnockout: format === "groups_knockout" ? input.raceToKnockout ?? null : null,
       tableCount: input.tableCount ?? null,
       autoAssignTables: input.autoAssignTables ?? true,
-      emailNotificationsEnabled: input.emailNotificationsEnabled ?? true,
+      emailNotificationsEnabled: mode === "express" ? false : input.emailNotificationsEnabled ?? true,
       preAlertGamesRemaining: input.preAlertGamesRemaining ?? 1,
       bracketSize: input.bracketSize,
-      resetFinal: format === "groups_knockout" ? false : input.resetFinal,
+      resetFinal: format === "groups_knockout" || format === "single_elimination" ? false : input.resetFinal,
       prizes: { create: Array.from({ length: 8 }, (_, index) => ({ position: index + 1 })) },
     },
   });
@@ -488,6 +525,7 @@ export async function updateTournamentDetails(
     preAlertGamesRemaining: number;
     raceToGroups?: number | null;
     raceToKnockout?: number | null;
+    noShowToleranceMin?: number;
   },
 ) {
   await prisma.tournament.update({ where: { id: tournamentId }, data: input });
@@ -511,6 +549,8 @@ export async function assignAvailableTables(tournamentId: string) {
           status: "live",
           timerRunning: true,
           timerStartedAt: now,
+          tableAssignedAt: now,
+          queuedAt: null,
           score0: 0,
           score1: 0,
         },
@@ -545,7 +585,7 @@ export async function deleteTournament(tournamentId: string) {
 }
 
 export async function setBracketSize(tournamentId: string, bracketSize: number) {
-  if (!isBracketSize(bracketSize)) throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
+  if (!isBracketSize(bracketSize) || bracketSize === 8) throw new Error("El cuadro tiene que ser de 16, 32 o 64.");
   const tournament = await prisma.tournament.findUnique({
     where: { id: tournamentId },
     include: { _count: { select: { players: true } } },
@@ -676,7 +716,13 @@ export async function startTournament(tournamentId: string) {
   if (!tournament) throw new Error("No está el torneo.");
   if (tournament.status !== "draft") throw new Error("El torneo ya empezó.");
   if (tournament.players.length < 2) throw new Error("Inscribe al menos 2 jugadores.");
-  if (!isBracketSize(tournament.bracketSize)) throw new Error("Tamaño de cuadro no válido.");
+  if (tournament.format === "single_elimination") {
+    if (tournament.bracketSize !== 8 && tournament.bracketSize !== 16 && tournament.bracketSize !== 32) {
+      throw new Error("Tamaño de cuadro no válido.");
+    }
+  } else if (!isBracketSize(tournament.bracketSize) || tournament.bracketSize === 8) {
+    throw new Error("Tamaño de cuadro no válido.");
+  }
   if (tournament.players.length > tournament.bracketSize) throw new Error("Hay más jugadores que el cuadro.");
   const missing = playersMissingNumber(tournament.players);
   if (missing.length) throw new Error(`Falta el número en el bracket de: ${missing.join(", ")}.`);
@@ -688,6 +734,46 @@ export async function startTournament(tournamentId: string) {
     if (message) throw new Error(`${player.name}: ${message}`);
     if (lines[number - 1]) throw new Error(`El número ${number} ya está ocupado.`);
     lines[number - 1] = player.id;
+  }
+  if (tournament.format === "single_elimination") {
+    const matches = buildSingleElimination(tournament.bracketSize);
+    seatSingle(matches, tournament.bracketSize, tournament.players);
+    await prisma.$transaction(async (tx) => {
+      await tx.match.createMany({
+        data: matches.map((match) => {
+          const left = partsOf(match.slot0);
+          const right = partsOf(match.slot1);
+          const winner = partsOf(match.winnerId);
+          const done = match.status === "done";
+          return {
+            tournamentId,
+            matchKey: match.key,
+            side: match.side,
+            bracket: match.bracket,
+            groupCode: match.groupCode,
+            roundIndex: match.roundIndex,
+            roundCode: match.columnLabel,
+            matchIndex: match.matchIndex,
+            label: match.label,
+            columnLabel: match.columnLabel,
+            scoreToken: newScoreToken(),
+            slot0PlayerId: left.playerId,
+            slot0Bye: left.bye,
+            slot1PlayerId: right.playerId,
+            slot1Bye: right.bye,
+            score0: match.score0,
+            score1: match.score1,
+            winnerId: done ? winner.playerId : null,
+            winnerBye: done ? winner.bye : false,
+            auto: match.auto,
+            status: done ? "done" : match.status,
+          };
+        }),
+      });
+      await tx.tournament.update({ where: { id: tournamentId }, data: { status: "active" } });
+    });
+    await assignAvailableTables(tournamentId);
+    return;
   }
   if (tournament.format === "groups_knockout") {
     const matches = buildGroupsKnockout(tournament.bracketSize);
@@ -753,7 +839,7 @@ export async function saveResult(
   const bundle = await loadBundle(tournamentId);
   if (!bundle) throw new Error("No está el torneo.");
   if (bundle.tournament.status === "draft") throw new Error("El torneo todavía no empieza.");
-  if (bundle.tournament.format === "groups_knockout") {
+  if (bundle.tournament.format === "groups_knockout" || bundle.tournament.format === "single_elimination") {
     await saveGroupResult(bundle, matchKey, winnerId, scores, tableNumber);
     return;
   }
@@ -813,7 +899,10 @@ async function saveGroupResult(
   }
   const results = humanResults(bundle.tournament.matches, matchKey);
   results.push({ key: matchKey, winnerId, scores });
-  const next = replayGroups(bundle.tournament.bracketSize, bundle.tournament.players, results);
+  const next =
+    bundle.tournament.format === "single_elimination"
+      ? replaySingle(bundle.tournament.bracketSize, bundle.tournament.players, results)
+      : replayGroups(bundle.tournament.bracketSize, bundle.tournament.players, results);
   if (match.status === "complete") {
     const blocked = groupChangeBlocked(bundle.tournament.matches, next, matchKey);
     if (blocked) throw new Error(blocked);
@@ -833,12 +922,15 @@ async function saveGroupResult(
 export async function correctability(tournamentId: string, matchKey: string): Promise<{ ok: boolean; reason?: string }> {
   const bundle = await loadBundle(tournamentId);
   if (!bundle) return { ok: false, reason: "No está el torneo." };
-  if (bundle.tournament.format === "groups_knockout") {
+  if (bundle.tournament.format === "groups_knockout" || bundle.tournament.format === "single_elimination") {
     const row = bundle.tournament.matches.find((match) => match.matchKey === matchKey);
     if (!row || row.status !== "done" || row.auto) return { ok: true };
     const results = humanResults(bundle.tournament.matches, matchKey);
     try {
-      const next = replayGroups(bundle.tournament.bracketSize, bundle.tournament.players, results);
+      const next =
+        bundle.tournament.format === "single_elimination"
+          ? replaySingle(bundle.tournament.bracketSize, bundle.tournament.players, results)
+          : replayGroups(bundle.tournament.bracketSize, bundle.tournament.players, results);
       const blocked = groupChangeBlocked(bundle.tournament.matches, next, matchKey);
       return blocked ? { ok: false, reason: blocked } : { ok: true };
     } catch (error) {
@@ -849,10 +941,49 @@ export async function correctability(tournamentId: string, matchKey: string): Pr
 }
 
 export async function setTable(tournamentId: string, matchKey: string, tableNumber: string) {
-  await prisma.match.updateMany({
-    where: { tournamentId, matchKey, auto: false },
-    data: { tableNumber: tableNumber.trim() || null },
+  const next = tableNumber.trim() || null;
+  const row = await prisma.match.findFirst({ where: { tournamentId, matchKey, auto: false } });
+  if (!row) return;
+  await prisma.match.update({
+    where: { id: row.id },
+    data: {
+      tableNumber: next,
+      tableAssignedAt: next && !row.tableAssignedAt ? new Date() : next ? row.tableAssignedAt : null,
+    },
   });
+}
+
+export async function recallMatch(tournamentId: string, matchKey: string) {
+  const row = await prisma.match.findFirst({ where: { tournamentId, matchKey } });
+  if (!row || row.status !== "live" || !row.tableNumber) throw new Error("Ese partido no está en mesa.");
+  await prisma.match.update({
+    where: { id: row.id },
+    data: { announceNonce: { increment: 1 }, recalledAt: new Date() },
+  });
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
+}
+
+export async function returnMatchToQueue(tournamentId: string, matchKey: string) {
+  const row = await prisma.match.findFirst({ where: { tournamentId, matchKey } });
+  if (!row || row.status !== "live") throw new Error("Ese partido no está en mesa.");
+  await prisma.match.update({
+    where: { id: row.id },
+    data: {
+      status: "ready",
+      tableNumber: null,
+      tableAssignedAt: null,
+      queuedAt: new Date(),
+      score0: null,
+      score1: null,
+      timerRunning: false,
+      timerStartedAt: null,
+      timerAccumulatedMs: 0,
+      assignedNotifiedAt: null,
+      preAlertNotifiedAt: null,
+    },
+  });
+  await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
+  await assignAvailableTables(tournamentId);
 }
 
 export async function startTimer(tournamentId: string, matchKey: string) {
@@ -885,6 +1016,55 @@ export async function pauseTimer(tournamentId: string, matchKey: string) {
   await prisma.tournament.update({ where: { id: tournamentId }, data: { revision: { increment: 1 } } });
 }
 
+export async function saveExpressRoster(tournamentId: string, names: string[]) {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId }, include: { players: true } });
+  if (!tournament) throw new Error("No está el torneo.");
+  if (tournament.mode !== "express") throw new Error("Esta lista es solo para Express.");
+  if (tournament.status !== "draft") throw new Error("El torneo ya empezó.");
+  if (names.length !== tournament.bracketSize) throw new Error("La lista no coincide con el tamaño.");
+  const rows = names
+    .map((name, index) => ({ name: name.trim(), bracketNumber: index + 1 }))
+    .filter((row) => row.name.length > 0);
+  if (rows.some((row) => row.name.length < 2)) throw new Error("Cada nombre tiene que tener al menos 2 letras.");
+  if (rows.length < 2) throw new Error("Inscribe al menos 2 jugadores.");
+  await prisma.$transaction(async (tx) => {
+    await tx.player.deleteMany({ where: { tournamentId } });
+    await tx.player.createMany({
+      data: rows.map((row) => ({
+        tournamentId,
+        name: row.name,
+        seed: row.bracketNumber,
+        bracketNumber: row.bracketNumber,
+      })),
+    });
+  });
+}
+
+export async function undoLastExpressResult(tournamentId: string) {
+  const bundle = await loadBundle(tournamentId);
+  if (!bundle || bundle.tournament.mode !== "express") throw new Error("Solo se puede deshacer en Express.");
+  const last = [...bundle.tournament.matches]
+    .filter((match) => match.status === "done" && !match.auto && match.finishedAt)
+    .sort((a, b) => (b.finishedAt?.getTime() ?? 0) - (a.finishedAt?.getTime() ?? 0))[0];
+  if (!last?.winnerId || last.score0 == null || last.score1 == null) throw new Error("No hay un resultado para deshacer.");
+  const check = await correctability(tournamentId, last.matchKey);
+  if (!check.ok) throw new Error(check.reason ?? "El siguiente partido ya empezó.");
+  if (bundle.tournament.format === "single_elimination") {
+    const results = humanResults(bundle.tournament.matches, last.matchKey);
+    const next = replaySingle(bundle.tournament.bracketSize, bundle.tournament.players, results);
+    await prisma.$transaction(async (tx) => {
+      await persistGroups(tournamentId, bundle.tournament.matches, next, tx);
+    });
+  } else {
+    const checkEdit = canEditResult(bundle.def, bundle.state, last.matchKey, startedKeys(bundle.tournament.matches, last.matchKey));
+    if (!checkEdit.ok) throw new Error(checkEdit.reason ?? "El siguiente partido ya empezó.");
+    const before = structuredClone(bundle.state);
+    clearResult(bundle.def, bundle.state, last.matchKey, startedKeys(bundle.tournament.matches, last.matchKey));
+    await persist(bundle, before);
+  }
+  await assignAvailableTables(tournamentId);
+}
+
 export async function updatePurse(
   tournamentId: string,
   input: { bolsaGarantizada: number | null; entradas: number | null; bolsaAcumulada: number | null },
@@ -905,6 +1085,17 @@ export async function updatePrizes(tournamentId: string, amounts: Array<number |
 }
 
 export function placementRows(bundle: TournamentBundle) {
+  if (bundle.tournament.format === "single_elimination") {
+    const matches = singleFromRows(bundle.tournament);
+    return bundle.tournament.players.map((player) => {
+      const lost = matches.find((match) => match.status === "done" && match.winnerId && match.winnerId !== player.id && (match.slot0 === player.id || match.slot1 === player.id));
+      if (!lost) return { playerId: player.id, from: 0, to: 0, kind: "active" as const };
+      const champion = matches.find((match) => match.key === "K-F")?.winnerId === player.id;
+      if (champion) return { playerId: player.id, from: 1, to: 1, kind: "champion" as const };
+      if (lost.key === "K-F") return { playerId: player.id, from: 2, to: 2, kind: "finalist" as const };
+      return { playerId: player.id, from: 3, to: bundle.tournament.bracketSize, kind: "eliminated" as const };
+    });
+  }
   if (bundle.tournament.format === "groups_knockout") {
     return groupStandings(
       bundle.tournament.bracketSize,

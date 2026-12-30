@@ -75,20 +75,75 @@ export type VoiceChoice = {
   lang: string;
 };
 
+const FEMALE_VOICES = ["dalia", "sabina", "paulina", "paloma", "sofia", "elena", "helena", "laura", "monica", "maria", "isabela", "camila", "carmen", "lupe"];
+const MALE_VOICES = ["raul", "jorge", "pablo", "diego", "alvaro", "carlos", "miguel", "juan"];
+
+function localeTier(lang: string): number {
+  const normalized = lang.toLowerCase().replace("_", "-");
+  if (normalized === "es-mx" || normalized.startsWith("es-mx")) return 0;
+  if (normalized === "es-419" || normalized.startsWith("es-419")) return 1;
+  if (normalized === "es-us" || normalized.startsWith("es-us")) return 2;
+  if (normalized === "es-es" || normalized.startsWith("es-es")) return 3;
+  if (normalized === "es" || normalized.startsWith("es-")) return 4;
+  return 9;
+}
+
+function voiceGenderRank(name: string): number {
+  const normalized = name.toLowerCase();
+  if (normalized.includes("dalia")) return 0;
+  if (FEMALE_VOICES.some((voice) => normalized.includes(voice))) return 1;
+  if (MALE_VOICES.some((voice) => normalized.includes(voice))) return 3;
+  return 2;
+}
+
 export function pickSpanishVoice<T extends VoiceChoice>(voices: T[]): T | null {
   const rank = (voice: T) => {
-    const lang = voice.lang.toLowerCase().replace("_", "-");
-    const name = voice.name.toLowerCase();
-    const mexican = lang === "es-mx" || lang.startsWith("es-mx");
-    if (mexican && name.includes("dalia")) return 0;
-    if (mexican) return 1;
-    if (lang === "es-419" || lang.startsWith("es-419")) return 2;
-    if (lang === "es-us" || lang.startsWith("es-us")) return 3;
-    if (lang === "es-es" || lang.startsWith("es-es")) return 4;
-    if (lang === "es" || lang.startsWith("es-")) return 5;
-    return 9;
+    const tier = localeTier(voice.lang);
+    if (tier >= 9) return 90;
+    return tier * 10 + voiceGenderRank(voice.name);
   };
-  return [...voices].sort((a, b) => rank(a) - rank(b)).find((voice) => rank(voice) < 9) ?? null;
+  return [...voices].sort((a, b) => rank(a) - rank(b)).find((voice) => rank(voice) < 90) ?? null;
+}
+
+export function announcementClaimKey(matchKey: string, tableNumber: string | null, nonce = 0): string {
+  return `${matchKey}::${tableNumber?.trim() || ""}::${nonce}`;
+}
+
+export function detectRecallAnnouncements<T extends { matchKey: string; announceNonce?: number; status: string; players: AnnouncePlayer[] }>(
+  previousNonces: Record<string, number> | null,
+  currentMatches: T[],
+): T[] {
+  if (previousNonces == null) return [];
+  return currentMatches.filter((match) => {
+    if (match.status !== "live") return false;
+    if (!match.players.every((player) => player.name.trim() && !player.pending && !player.bye)) return false;
+    const previous = previousNonces[match.matchKey] ?? 0;
+    return (match.announceNonce ?? 0) > previous;
+  });
+}
+
+export function snapshotAnnounceNonces(
+  matches: { matchKey: string; announceNonce?: number }[],
+): Record<string, number> {
+  return Object.fromEntries(matches.map((match) => [match.matchKey, match.announceNonce ?? 0]));
+}
+
+export function textAlreadyQueued(text: string, speaking: string | null, queued: string[]): boolean {
+  return speaking === text || queued.includes(text);
+}
+
+export function claimVoiceSlot(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  claimKey: string,
+  now: number,
+  ttlMs = 20_000,
+): boolean {
+  const storageKey = `rpt-voz-claim:${claimKey}`;
+  const previous = Number(storage.getItem(storageKey) ?? "");
+  if (Number.isFinite(previous) && previous > 0 && now - previous < ttlMs) return false;
+  storage.setItem(storageKey, String(now));
+  const written = Number(storage.getItem(storageKey) ?? "");
+  return written === now;
 }
 
 export function detectNewAnnouncements(

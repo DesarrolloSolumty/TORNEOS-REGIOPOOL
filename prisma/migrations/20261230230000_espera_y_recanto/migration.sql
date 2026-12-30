@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Tournament" ADD COLUMN "noShowToleranceMin" INTEGER NOT NULL DEFAULT 5;
+
+-- AlterTable
+ALTER TABLE "Match" ADD COLUMN "tableAssignedAt" TIMESTAMP(3);
+ALTER TABLE "Match" ADD COLUMN "queuedAt" TIMESTAMP(3);
+ALTER TABLE "Match" ADD COLUMN "announceNonce" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Match" ADD COLUMN "recalledAt" TIMESTAMP(3);

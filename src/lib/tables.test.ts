@@ -13,6 +13,7 @@ function match(partial: Partial<QueueMatch> & { id: string }): QueueMatch {
     side: "winners",
     roundIndex: 0,
     matchIndex: 0,
+    queuedAt: null,
     ...partial,
   };
 }
@@ -27,6 +28,19 @@ describe("mesas automáticas", () => {
       match({ id: "live", status: "live", tableNumber: "1" }),
     ]);
     expect(ordered.map((item) => item.id)).toEqual(["early", "loser", "late"]);
+  });
+
+  it("manda al final de la fila el partido devuelto y da la mesa al siguiente", () => {
+    const returned = match({ id: "vuelve", matchIndex: 0, queuedAt: "2026-12-30T23:00:00.000Z" });
+    const next = match({ id: "sigue", matchIndex: 1 });
+    const later = match({ id: "despues", matchIndex: 2 });
+    expect(queueOrder([returned, later, next]).map((item) => item.id)).toEqual(["sigue", "despues", "vuelve"]);
+    const plan = planTableAssignments(1, true, [
+      match({ id: "ocupada", status: "live", tableNumber: "2" }),
+      returned,
+      next,
+    ]);
+    expect(plan).toEqual([{ matchId: "sigue", tableNumber: "1" }]);
   });
 
   it("en grupos pone primero las aperturas y al final la eliminación", () => {

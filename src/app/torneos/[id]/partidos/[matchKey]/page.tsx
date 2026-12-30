@@ -5,6 +5,8 @@ import { raceToForMatch } from "@/lib/race";
 import { pauseTimerAction, setTableAction, startTimerAction } from "@/app/actions";
 import { LiveClock } from "@/components/live-clock";
 import { ScorePad } from "@/components/score-pad";
+import { TableActions } from "@/components/table-actions";
+import { ToleranceClock } from "@/components/tolerance-clock";
 import { formatClock, displayName } from "@/lib/bracket/format";
 import { BYE } from "@/lib/bracket/types";
 import { scorerUrl } from "@/lib/lan";
@@ -65,7 +67,7 @@ export default async function MatchPage({
         </Link>
       </div>
       {query.error ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
-      {row.scoreToken && !row.auto && (row.status === "live" || row.status === "ready") ? (
+      {bundle.tournament.mode !== "express" && row.scoreToken && !row.auto && (row.status === "live" || row.status === "ready") ? (
         <section className="rounded-3xl border border-line bg-card p-4">
           <p className="font-display text-2xl font-semibold">Enviar el marcador</p>
           <ShareMatch
@@ -91,6 +93,14 @@ export default async function MatchPage({
               {row.timerRunning ? "Corriendo" : row.status === "live" ? "En pausa" : row.status === "done" ? "Terminado" : "Sin empezar"}
               {row.tableNumber ? ` · Mesa ${row.tableNumber}` : ""}
             </p>
+            <ToleranceClock
+              live={row.status === "live"}
+              tableAssignedAt={row.tableAssignedAt?.toISOString() ?? null}
+              minutes={bundle.tournament.noShowToleranceMin}
+              score0={row.score0}
+              score1={row.score1}
+            />
+            {row.status === "live" ? <TableActions tournamentId={id} matchKey={matchKey} /> : null}
           </div>
           {playable && row.status !== "done" ? (
             <div className="flex flex-wrap gap-2">

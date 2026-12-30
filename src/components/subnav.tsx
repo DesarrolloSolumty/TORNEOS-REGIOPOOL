@@ -4,15 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/lib/cx";
 
-export function Subnav({ id }: { id: string }) {
+export function Subnav({ id, express = false }: { id: string; express?: boolean }) {
   const path = usePathname();
-  const items = [
-    { href: `/torneos/${id}`, label: "Tablero" },
-    { href: `/torneos/${id}/bracket`, label: "Cuadro" },
-    { href: `/torneos/${id}/pantalla`, label: "Pantalla" },
-    { href: `/torneos/${id}/jugadores`, label: "Jugadores" },
-    { href: `/torneos/${id}/datos`, label: "Datos" },
-  ];
+  const items = express
+    ? [
+        { href: `/torneos/${id}`, label: "Control" },
+        { href: `/torneos/${id}/bracket`, label: "Cuadro" },
+        { href: `/torneos/${id}/pantalla`, label: "Pantalla" },
+        { href: `/torneos/${id}/jugadores`, label: "Lista" },
+      ]
+    : [
+        { href: `/torneos/${id}`, label: "Tablero" },
+        { href: `/torneos/${id}/bracket`, label: "Cuadro" },
+        { href: `/torneos/${id}/pantalla`, label: "Pantalla" },
+        { href: `/torneos/${id}/jugadores`, label: "Jugadores" },
+        { href: `/torneos/${id}/datos`, label: "Datos" },
+      ];
   return (
     <nav className="flex rounded-full border border-line bg-card p-1" aria-label="Secciones del torneo">
       {items.map((item) => {

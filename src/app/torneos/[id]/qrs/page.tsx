@@ -13,6 +13,7 @@ export default async function QrsPage({ params }: { params: Promise<{ id: string
     include: { matches: { orderBy: [{ roundIndex: "asc" }, { matchIndex: "asc" }] }, players: true },
   });
   if (!tournament) notFound();
+  if (tournament.mode === "express") notFound();
   const names = new Map(tournament.players.map((player) => [player.id, displayName(player)]));
   const cards = await Promise.all(
     tournament.matches

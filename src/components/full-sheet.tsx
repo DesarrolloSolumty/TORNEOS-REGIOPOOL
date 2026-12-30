@@ -6,8 +6,8 @@ import { LiveClock } from "@/components/live-clock";
 import { cx } from "@/lib/cx";
 import type { MatchCardView, RoundView } from "@/lib/view";
 
-const ROW = 68;
-const MATCH_H = 58;
+const ROW = 88;
+const MATCH_H = 72;
 const MATCH_W = 150;
 const GUTTER = 18;
 const COL = MATCH_W + GUTTER;
@@ -201,12 +201,11 @@ export function FullSheet({
                   key={match.matchKey}
                   href={match.href}
                   className={cx(
-                    "absolute flex flex-col justify-center rounded-lg border bg-card px-1.5 py-1",
-                    match.status === "live" && "border-felt ring-2 ring-felt/40",
-                    match.status === "ready" && "border-gold/60",
-                    match.status === "done" && "border-line",
-                    match.status === "bye" && "border-dashed border-line bg-surface",
-                    match.status === "pending" && "border-line",
+                    "rp-match absolute flex flex-col justify-center overflow-hidden rounded-lg px-1.5 py-1",
+                    match.status === "live" && "rp-match-live",
+                    match.status === "ready" && "rp-match-ready",
+                    (match.status === "done" || match.status === "bye") && "rp-match-done",
+                    match.status === "pending" && "rp-match-wait",
                   )}
                   style={{
                     left: xs[columnIndex],

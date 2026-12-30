@@ -1,4 +1,5 @@
 export interface PersonView {
+  id?: string | null;
   name: string;
   score: number | null;
   winner: boolean;
@@ -34,6 +35,11 @@ export interface MatchCardView {
   contacts: { name: string; phone: string | null; email: string | null }[];
   assignedNotified: boolean;
   preAlertNotified: boolean;
+  tableAssignedAt: string | null;
+  announceNonce: number;
+  noShowToleranceMin: number;
+  score0: number | null;
+  score1: number | null;
 }
 
 export interface RoundView {

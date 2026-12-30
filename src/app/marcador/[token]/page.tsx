@@ -11,6 +11,7 @@ export default async function MarcadorPage({ params }: { params: Promise<{ token
   const { token } = await params;
   const match = await prisma.match.findUnique({ where: { scoreToken: token }, include: { tournament: true } });
   if (!match) notFound();
+  if (match.tournament.mode === "express") notFound();
   const ids = [match.slot0PlayerId, match.slot1PlayerId].filter((id): id is string => Boolean(id));
   const players = await prisma.player.findMany({ where: { id: { in: ids } } });
   const nameOf = (id: string | null) => {

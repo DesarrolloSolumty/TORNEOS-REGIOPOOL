@@ -23,6 +23,7 @@ export function ScorerPhone({ token, initial }: { token: string; initial: State 
   const [state, setState] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [saving, setSaving] = useState(false);
   const confirmed = useRef(initial);
   const queue = useRef<Job[]>([]);
   const busy = useRef(false);
@@ -97,9 +98,13 @@ export function ScorerPhone({ token, initial }: { token: string; initial: State 
   }
 
   function finish() {
+    if (saving) return;
+    setSaving(true);
     queue.current.push({ action: "finish" });
-    setConfirm(false);
-    void flush();
+    void flush().finally(() => {
+      setSaving(false);
+      setConfirm(false);
+    });
   }
 
   const winner = state.score0 >= state.raceTo && state.score0 > state.score1 ? state.name0 : state.score1 >= state.raceTo && state.score1 > state.score0 ? state.name1 : null;
@@ -147,10 +152,10 @@ export function ScorerPhone({ token, initial }: { token: string; initial: State 
       {confirm ? (
         <div className="grid gap-2">
           <p className="text-center text-lg">¿Terminar? Gana {winner}.</p>
-          <button type="button" onClick={finish} className="rounded-full bg-felt py-4 text-lg font-semibold text-white">
-            Sí, terminar
+          <button type="button" disabled={saving} onClick={finish} className="rounded-full bg-felt py-4 text-lg font-semibold text-white disabled:opacity-60">
+            {saving ? "Guardando resultado..." : "Sí, terminar"}
           </button>
-          <button type="button" onClick={() => setConfirm(false)} className="rounded-full border border-line py-3 font-semibold">
+          <button type="button" disabled={saving} onClick={() => setConfirm(false)} className="rounded-full border border-line py-3 font-semibold disabled:opacity-60">
             Seguir jugando
           </button>
         </div>

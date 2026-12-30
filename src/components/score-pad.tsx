@@ -54,6 +54,7 @@ export function ScorePad({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (pending) return;
         if (!winnerId) {
           setOk(false);
           setMessage("Elige al ganador. Si no llegaron a la carrera, márcalo como WO.");
@@ -114,7 +115,7 @@ export function ScorePad({
       {done && !canChangeWinner ? <p className="text-sm text-gold">{lockReason} Sí puedes corregir el marcador si el ganador sigue siendo el mismo.</p> : null}
       {message ? <p className={cx("text-sm font-semibold", ok ? "text-felt" : "text-danger")}>{message}</p> : null}
       <button type="submit" disabled={pending} className="rounded-full bg-felt px-5 py-3 font-semibold text-white hover:bg-felt-dark disabled:opacity-60">
-        {pending ? "Guardando…" : done ? "Guardar corrección" : "Guardar resultado"}
+        {pending ? "Guardando resultado..." : done ? "Guardar corrección" : "Guardar resultado"}
       </button>
     </form>
   );

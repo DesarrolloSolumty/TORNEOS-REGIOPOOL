@@ -8,6 +8,7 @@ import {
   updatePlayerAction,
 } from "@/app/actions";
 import { AddPlayerForm } from "@/components/tournament-forms";
+import { ExpressRoster } from "@/components/express-roster";
 import { MODALITIES, modalityLabel } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
 import { groupOf } from "@/lib/groups/engine";
@@ -37,6 +38,20 @@ export default async function PlayersPage({
   });
   if (!tournament) notFound();
   const draft = tournament.status === "draft";
+  if (tournament.mode === "express") {
+    const names = Array.from({ length: tournament.bracketSize }, (_, index) => {
+      const player = tournament.players.find((item) => item.bracketNumber === index + 1);
+      return player?.name ?? "";
+    });
+    return (
+      <main className="space-y-4">
+        <h1 className="font-display text-4xl font-semibold">Lista Express</h1>
+        <p className="text-muted">El número es la tómbola. Si dejas el renglón vacío, esa línea es Pase.</p>
+        {query.error ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
+        <ExpressRoster tournamentId={id} size={tournament.bracketSize} initial={names} draft={draft} />
+      </main>
+    );
+  }
   const taken = tournament.players.flatMap((player) => (player.bracketNumber == null ? [] : [player.bracketNumber]));
   const free: number[] = [];
   for (let number = 1; number <= tournament.bracketSize; number += 1) {

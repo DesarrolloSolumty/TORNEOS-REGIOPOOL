@@ -24,6 +24,9 @@ beforeAll(async () => {
     "prisma/migrations/20261221170000_mesas_y_correo/migration.sql",
     "prisma/migrations/20261223160000_notificaciones_correo/migration.sql",
     "prisma/migrations/20261224010000_grupos_eliminacion/migration.sql",
+    "prisma/migrations/20261230230000_espera_y_recanto/migration.sql",
+    "prisma/migrations/20261230231000_rellenar_asignacion_mesa/migration.sql",
+    "prisma/migrations/20261230233000_modo_express/migration.sql",
   ];
   for (const file of migrations) await pglite.exec(readFileSync(file, "utf8"));
   server = new PGLiteSocketServer({ db: pglite, port: 0, host: "127.0.0.1", maxConnections: 10 });

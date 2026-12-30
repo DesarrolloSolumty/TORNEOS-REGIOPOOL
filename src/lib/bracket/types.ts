@@ -1,6 +1,6 @@
 export const BYE = "BYE";
 
-export type BracketSize = 16 | 32 | 64;
+export type BracketSize = 8 | 16 | 32 | 64;
 
 export type Side = "winners" | "losers" | "grand" | "reset" | "group" | "knockout" | "final";
 
@@ -85,5 +85,5 @@ export interface StandingRow {
 }
 
 export function isBracketSize(value: number): value is BracketSize {
-  return value === 16 || value === 32 || value === 64;
+  return value === 8 || value === 16 || value === 32 || value === 64;
 }

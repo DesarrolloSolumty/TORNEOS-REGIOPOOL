@@ -25,15 +25,23 @@ export async function playQueuedAnnouncement(text: string, repeat: boolean, deps
   };
 
   if (blob) {
+    let played = false;
     try {
       await deps.playBlob(blob);
+      played = true;
+    } catch {
+      played = false;
+    }
+    if (played) {
       if (repeat) {
         await deps.pause(550);
-        await deps.playBlob(blob);
+        try {
+          await deps.playBlob(blob);
+        } catch {
+          // La primera pasada ya se oyó. No se vuelve a cantar con otra voz.
+        }
       }
       return;
-    } catch {
-      // Si el audio de Dalia falla, se usa la voz del navegador.
     }
   }
 

@@ -7,11 +7,13 @@ export function TournamentFrame({
   id,
   name,
   modality,
+  express = false,
   children,
 }: {
   id: string;
   name: string;
   modality: string;
+  express?: boolean;
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -25,7 +27,7 @@ export function TournamentFrame({
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{modality}</p>
             <p className="truncate font-display text-2xl font-semibold">{name}</p>
           </div>
-          <Subnav id={id} />
+          <Subnav id={id} express={express} />
         </div>
       </div>
       <div className="px-5 py-4 xl:px-8">{children}</div>

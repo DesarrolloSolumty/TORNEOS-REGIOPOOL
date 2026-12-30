@@ -3,16 +3,26 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LiveClock } from "@/components/live-clock";
+import { MatchLegend } from "@/components/match-legend";
+import { bracketRowHeight } from "@/lib/bracket-view";
 import { cx } from "@/lib/cx";
-import type { RoundView } from "@/lib/view";
+import type { MatchCardView, RoundView } from "@/lib/view";
 
-const ROW = 88;
-const MATCH_H = 76;
+const MATCH_H = 92;
+const GAP = 20;
+const ROW = bracketRowHeight(MATCH_H, GAP);
 const MATCH_W = 232;
 const GUTTER = 56;
 const COL = MATCH_W + GUTTER;
-const HEAD = 72;
+const HEAD = 56;
 const PAD = 20;
+
+function tone(status: MatchCardView["status"]) {
+  if (status === "live") return "rp-match rp-match-live";
+  if (status === "ready") return "rp-match rp-match-ready";
+  if (status === "done" || status === "bye") return "rp-match rp-match-done";
+  return "rp-match rp-match-wait";
+}
 
 export function BracketBoard({ rounds, initialZoom }: { rounds: RoundView[]; initialZoom: number }) {
   const [zoom, setZoom] = useState(initialZoom);
@@ -33,6 +43,7 @@ export function BracketBoard({ rounds, initialZoom }: { rounds: RoundView[]; ini
           +
         </button>
         <p className="text-sm text-muted">Desliza para recorrer el cuadro.</p>
+        <MatchLegend />
       </div>
       <div className="overflow-auto rounded-3xl border border-line bg-card/50">
         <div style={{ width: canvasW * zoom, height: canvasH * zoom }}>
@@ -69,46 +80,55 @@ export function BracketBoard({ rounds, initialZoom }: { rounds: RoundView[]; ini
               })}
             </svg>
             {rounds.map((round, roundIndex) => {
-              const slot = height / round.matches.length;
-              return round.matches.map((match, index) => (
-                <Link
-                  key={match.matchKey}
-                  href={match.href}
-                  className={cx(
-                    "absolute flex flex-col justify-center rounded-xl border bg-card px-2.5 py-1.5 shadow-sm",
-                    match.status === "live" && "border-felt ring-2 ring-felt/40",
-                    match.status === "ready" && "border-gold/50",
-                    match.status === "done" && "border-line",
-                    match.status === "bye" && "border-dashed border-line bg-surface",
-                    match.status === "pending" && "border-line",
-                  )}
-                  style={{
-                    top: PAD + HEAD + index * slot + slot / 2 - MATCH_H / 2,
-                    left: PAD + roundIndex * COL,
-                    width: MATCH_W,
-                    height: MATCH_H,
-                  }}
-                >
-                  <span className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                    <span className="shrink-0">{match.label}</span>
-                    {match.status === "live" && match.timer ? (
-                      <LiveClock elapsedMs={match.timer.elapsedMs} running={match.timer.running} className="text-xs text-felt" />
-                    ) : match.tableNumber ? (
-                      <span>Mesa {match.tableNumber}</span>
-                    ) : null}
-                  </span>
-                  {match.players.map((player, playerIndex) => (
-                    <span key={playerIndex} className="flex items-baseline justify-between gap-2">
-                      <span className={cx("truncate text-sm", player.winner && "font-semibold text-felt", (player.bye || player.pending) && "italic text-muted")}>
-                        {player.name}
-                      </span>
-                      <span className={cx("font-display text-sm tabular", player.winner && "text-felt")}>
-                        {player.score == null ? "" : player.score}
-                      </span>
+              const slot = height / Math.max(round.matches.length, 1);
+              return round.matches.map((match, index) => {
+                const done = match.status === "done" || match.status === "bye";
+                return (
+                  <Link
+                    key={match.matchKey}
+                    href={match.href}
+                    className={cx("absolute flex flex-col justify-center overflow-hidden rounded-xl px-2.5 py-1.5", tone(match.status))}
+                    style={{
+                      top: PAD + HEAD + index * slot + (slot - MATCH_H) / 2,
+                      left: PAD + roundIndex * COL,
+                      width: MATCH_W,
+                      height: MATCH_H,
+                    }}
+                  >
+                    <span className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      <span className="shrink-0">{match.label}</span>
+                      {match.status === "live" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-felt px-2 py-0.5 text-white">
+                          <span className="rp-pulse size-1.5 rounded-full bg-white" />
+                          {match.tableNumber ? `Mesa ${match.tableNumber}` : "En mesa"}
+                        </span>
+                      ) : match.status === "ready" ? (
+                        <span className="rounded-full bg-warn-soft px-2 py-0.5 text-gold">Siguiente</span>
+                      ) : match.timer ? (
+                        <LiveClock elapsedMs={match.timer.elapsedMs} running={match.timer.running} className="text-xs text-felt" />
+                      ) : null}
                     </span>
-                  ))}
-                </Link>
-              ));
+                    {match.players.map((player, playerIndex) => (
+                      <span
+                        key={playerIndex}
+                        className={cx(
+                          "flex items-baseline justify-between gap-2 rounded-md px-1",
+                          done && player.winner && "rp-winner-row",
+                          done && !player.winner && "rp-loser-row",
+                        )}
+                      >
+                        <span className={cx("truncate text-sm", (player.bye || player.pending) && "italic text-muted")}>
+                          {player.name}
+                          {done && player.winner ? " ✓" : ""}
+                        </span>
+                        <span className={cx("font-display text-sm tabular", done && player.winner && "rounded-full bg-felt/15 px-1.5 text-felt")}>
+                          {player.score == null ? "" : player.score}
+                        </span>
+                      </span>
+                    ))}
+                  </Link>
+                );
+              });
             })}
           </div>
         </div>

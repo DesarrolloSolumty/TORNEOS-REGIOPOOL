@@ -13,6 +13,8 @@ export function CreateForm() {
   const [size, setSize] = useState(16);
   const [format, setFormat] = useState("double_elimination");
   const groups = format === "groups_knockout";
+  const [mode, setMode] = useState("full");
+  const express = mode === "express";
 
   return (
     <form
@@ -30,6 +32,33 @@ export function CreateForm() {
         Nombre
         <input className={`${inputClass} mt-1 font-normal`} name="name" required minLength={2} placeholder="Copa de la casa" />
       </label>
+      <fieldset>
+        <legend className="text-sm font-semibold">Modo</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {[
+            ["full", "Completo", "Marcador en el celular, avisos y vista pública."],
+            ["express", "Express", "Una persona captura el marcador final en la mesa de control."],
+          ].map(([value, label, hint]) => (
+            <label key={value} className={`cursor-pointer rounded-2xl border px-4 py-3 ${mode === value ? "border-felt bg-ok-soft" : "border-line bg-card"}`}>
+              <input
+                className="sr-only"
+                type="radio"
+                name="mode"
+                value={value}
+                checked={mode === value}
+                onChange={() => {
+                  setMode(value);
+                  if (value === "express" && format === "groups_knockout") setFormat("single_elimination");
+                  if (value === "express" && size === 64) setSize(16);
+                }}
+              />
+              <span className="block font-semibold">{label}</span>
+              <span className="mt-1 block text-xs text-muted">{hint}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {express ? null : (
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Fecha
@@ -40,21 +69,50 @@ export function CreateForm() {
           <input className={`${inputClass} mt-1 font-normal`} name="venue" placeholder="Billar, colonia, ciudad" />
         </label>
       </div>
+      )}
       <fieldset>
         <legend className="text-sm font-semibold">Formato</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {[
             ["double_elimination", "Doble eliminación", "Cuadro de ganadores y perdedores."],
-            ["groups_knockout", "Grupos de 4 + Eliminación directa", "5 partidos por grupo y luego eliminación directa."],
+            ...(express
+              ? [["single_elimination", "Eliminación directa", "Un partido y el que pierde sale."]]
+              : [["groups_knockout", "Grupos de 4 + Eliminación directa", "5 partidos por grupo y luego eliminación directa."]]),
           ].map(([value, label, hint]) => (
             <label key={value} className={`cursor-pointer rounded-2xl border px-4 py-3 ${format === value ? "border-felt bg-ok-soft" : "border-line bg-card"}`}>
-              <input className="sr-only" type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} />
+              <input
+                className="sr-only"
+                type="radio"
+                name="format"
+                value={value}
+                checked={format === value}
+                onChange={() => {
+                  setFormat(value);
+                  if (value === "double_elimination" && size === 8) setSize(16);
+                }}
+              />
               <span className="block font-semibold">{label}</span>
               <span className="mt-1 block text-xs text-muted">{hint}</span>
             </label>
           ))}
         </div>
       </fieldset>
+      {express ? (
+        <>
+          <input type="hidden" name="modality" value="bola8" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Carrera
+              <input className={`${inputClass} mt-1 font-normal`} name="raceTo" type="number" min={1} max={99} defaultValue={5} required />
+            </label>
+            <label className="block text-sm font-semibold">
+              Carrera final
+              <input className={`${inputClass} mt-1 font-normal`} name="finalRaceTo" type="number" min={1} max={99} placeholder="Igual que la carrera" />
+            </label>
+          </div>
+        </>
+      ) : (
+      <>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Modalidad
@@ -94,10 +152,12 @@ export function CreateForm() {
           </label>
         </div>
       )}
+      </>
+      )}
       <fieldset>
         <legend className="text-sm font-semibold">Tamaño del cuadro</legend>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {[16, 32, 64].map((option) => (
+          {(express ? (format === "double_elimination" ? [16, 32] : [8, 16, 32]) : [16, 32, 64]).map((option) => (
             <label key={option} className={`cursor-pointer rounded-2xl border px-3 py-4 text-center ${size === option ? "border-felt bg-ok-soft" : "border-line bg-card"}`}>
               <input className="sr-only" type="radio" name="bracketSize" value={option} checked={size === option} onChange={() => setSize(option)} />
               <span className="font-display text-3xl font-semibold">{option}</span>
@@ -109,8 +169,9 @@ export function CreateForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Mesas disponibles
-          <input className={`${inputClass} mt-1 font-normal`} name="tableCount" type="number" min={1} max={32} placeholder="Manual" />
+          <input className={`${inputClass} mt-1 font-normal`} name="tableCount" type="number" min={1} max={32} placeholder="Manual" required={express} />
         </label>
+        {express ? null : (
         <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
           <input type="checkbox" name="autoAssignTables" defaultChecked className="mt-1 size-4 accent-felt" />
           <span>
@@ -118,7 +179,10 @@ export function CreateForm() {
             <span className="mt-1 block text-muted">Si hay mesas, el siguiente partido de la fila entra solo cuando se libera una.</span>
           </span>
         </label>
+        )}
       </div>
+      {express ? null : (
+      <>
       <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
         <input type="checkbox" name="emailNotificationsEnabled" defaultChecked className="mt-1 size-4 accent-felt" />
         <span>
@@ -134,7 +198,7 @@ export function CreateForm() {
           <option value="2">2 juegos</option>
         </select>
       </label>
-      {groups ? null : (
+      {groups || express ? null : (
         <label className="flex items-start gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
           <input type="checkbox" name="resetFinal" className="mt-1 size-4 accent-felt" />
           <span>
@@ -144,6 +208,8 @@ export function CreateForm() {
             </span>
           </span>
         </label>
+      )}
+      </>
       )}
       {state.ok === false ? <p className="text-sm font-semibold text-danger">{state.message}</p> : null}
       <button type="submit" disabled={pending} className="rounded-full bg-felt px-5 py-3 font-semibold text-white hover:bg-felt-dark disabled:opacity-60">

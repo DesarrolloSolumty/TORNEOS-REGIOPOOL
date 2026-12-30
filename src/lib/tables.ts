@@ -10,6 +10,7 @@ export type QueueMatch = {
   side: string;
   roundIndex: number;
   matchIndex: number;
+  queuedAt?: Date | string | null;
 };
 
 const SIDE_ORDER: Record<string, number> = { group: 0, winners: 0, losers: 1, knockout: 1, grand: 2, final: 2, reset: 3 };
@@ -21,6 +22,13 @@ export function isQueued(match: QueueMatch): boolean {
 
 export function queueOrder(matches: QueueMatch[]): QueueMatch[] {
   return matches.filter(isQueued).sort((a, b) => {
+    const aReturned = a.queuedAt ? 1 : 0;
+    const bReturned = b.queuedAt ? 1 : 0;
+    if (aReturned !== bReturned) return aReturned - bReturned;
+    if (a.queuedAt && b.queuedAt) {
+      const delta = new Date(a.queuedAt).getTime() - new Date(b.queuedAt).getTime();
+      if (delta !== 0) return delta;
+    }
     if (a.roundIndex !== b.roundIndex) return a.roundIndex - b.roundIndex;
     const side = (SIDE_ORDER[a.side] ?? 9) - (SIDE_ORDER[b.side] ?? 9);
     if (side !== 0) return side;

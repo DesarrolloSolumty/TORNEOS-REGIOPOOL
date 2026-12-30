@@ -19,6 +19,11 @@ export function raceToForMatch(tournament: RaceFields, side: string): number {
 export const matchRaceTo = raceToForMatch;
 
 export function raceLabel(tournament: RaceFields): string {
+  if (tournament.format === "single_elimination") {
+    const race = tournament.raceTo;
+    const finalRace = tournament.finalRaceTo ?? race;
+    return race === finalRace ? `Carrera a ${race}` : `Carrera a ${race} · Final a ${finalRace}`;
+  }
   if (tournament.format === "groups_knockout") {
     const groups = tournament.raceToGroups ?? tournament.raceTo;
     const knockout = tournament.raceToKnockout ?? tournament.raceTo;

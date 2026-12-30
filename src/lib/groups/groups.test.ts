@@ -128,6 +128,38 @@ describe("grupos de 4", () => {
     expect(matches.find((match) => match.key === "K-F")?.status).toBe("done");
   });
 
+  it("aunque los resultados lleguen desordenados, el perdedor de ganadores cae al decisivo", () => {
+    const list = players(16);
+    const groupA = replayGroups(16, list, [
+      { key: "G-A-M2", winnerId: "p3", scores: [5, 3] },
+      { key: "G-A-M3", winnerId: "p1", scores: [5, 2] },
+      { key: "G-A-M1", winnerId: "p1", scores: [5, 1] },
+      { key: "G-A-M4", winnerId: "p2", scores: [5, 4] },
+    ]);
+    const decisiveA = groupA.find((match) => match.key === "G-A-M5");
+    expect(decisiveA?.slot0).toBe("p3");
+    expect(decisiveA?.slot1).toBe("p2");
+    expect(decisiveA?.status).toBe("ready");
+
+    const groupC = replayGroups(16, list, [
+      { key: "G-C-M1", winnerId: "p9", scores: [5, 2] },
+      { key: "G-C-M3", winnerId: "p9", scores: [5, 1] },
+      { key: "G-C-M2", winnerId: "p11", scores: [5, 3] },
+      { key: "G-C-M4", winnerId: "p10", scores: [5, 4] },
+    ]);
+    const decisiveC = groupC.find((match) => match.key === "G-C-M5");
+    expect(decisiveC?.slot0).toBe("p11");
+    expect(decisiveC?.slot1).toBe("p10");
+    expect(decisiveC?.status).toBe("ready");
+  });
+
+  it("no cierra un partido al que todavía le falta un jugador", () => {
+    const matches = seated(16);
+    const winners = matches.find((match) => match.key === "G-A-M3");
+    if (winners) winners.slot0 = "p1";
+    expect(() => recordGroupResult(matches, "G-A-M3", "p1", [5, 2])).toThrow("Aún faltan jugadores en este partido.");
+  });
+
   it("repite el cuadro desde los resultados guardados", () => {
     const list = players(16);
     const played = seated(16, list);

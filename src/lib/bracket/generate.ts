@@ -78,6 +78,7 @@ function linkFeeds(nodes: MatchNode[]) {
 }
 
 export function generateBracket(size: BracketSize): BracketDefinition {
+  if (size === 8) throw new Error("La doble eliminación empieza en 16.");
   const rounds = Math.log2(size);
   const nodes: MatchNode[] = [];
   const winnersRounds: RoundMeta[] = [];

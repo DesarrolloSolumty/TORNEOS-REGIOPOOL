@@ -5,13 +5,16 @@ import { GroupsBoard } from "@/components/groups-board";
 import { MatchWall } from "@/components/match-wall";
 import { formatClock, displayName } from "@/lib/bracket/format";
 import { formatDate, modalityLabel } from "@/lib/catalog";
+import { defaultGroupsTab } from "@/lib/bracket-view";
 import { prisma } from "@/lib/db";
 import { TestEmailForm } from "@/components/test-email";
 import { VivoShare } from "@/components/vivo-share";
+import { ExpressBoard } from "@/components/express-board";
+import { correctability } from "@/lib/tournament";
 import { emailSettings } from "@/lib/email";
 import { appBaseUrl } from "@/lib/lan";
 import { presentTournament } from "@/lib/present";
-import { raceLabel } from "@/lib/race";
+import { raceLabel, raceToForMatch } from "@/lib/race";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +48,43 @@ export default async function DashboardPage({
     );
   }
   const champion = tournament.players.find((player) => player.id === tournament.championId);
+
+  if (tournament.mode === "express") {
+    const last = [...tournament.matches]
+      .filter((match) => match.status === "done" && !match.auto && match.finishedAt)
+      .sort((a, b) => (b.finishedAt?.getTime() ?? 0) - (a.finishedAt?.getTime() ?? 0))[0];
+    const canUndo = last ? (await correctability(id, last.matchKey)).ok : false;
+    const raceFor = Object.fromEntries(view.live.map((match) => [match.matchKey, raceToForMatch(tournament, match.side)]));
+    return (
+      <main className="space-y-4">
+        <AutoRefresh />
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm text-muted">Express · {raceLabel(tournament)}</p>
+            <h1 className="font-display text-4xl font-semibold">Mesa de control</h1>
+          </div>
+          <div className="flex gap-2">
+            <Link href={`/torneos/${id}/bracket`} className="rounded-full border border-line px-4 py-2 font-semibold">
+              Cuadro
+            </Link>
+            <Link href={`/torneos/${id}/pantalla`} className="rounded-full bg-felt px-4 py-2 font-semibold text-white">
+              Pantalla
+            </Link>
+          </div>
+        </header>
+        {champion ? <p className="rounded-3xl bg-felt px-5 py-3 font-display text-3xl font-semibold text-white">Campeón: {displayName(champion)}</p> : null}
+        {query.error ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{query.error}</p> : null}
+        <ExpressBoard
+          tournamentId={id}
+          live={view.live}
+          ready={view.ready}
+          raceFor={raceFor}
+          toleranceMin={tournament.noShowToleranceMin}
+          canUndo={canUndo}
+        />
+      </main>
+    );
+  }
 
   return (
     <main>
@@ -107,7 +147,7 @@ export default async function DashboardPage({
       />
       {tournament.format === "groups_knockout" ? (
         <div className="mt-6">
-          <GroupsBoard groups={view.groups} knockout={view.winners} />
+          <GroupsBoard groups={view.groups} knockout={view.winners} initialTab={defaultGroupsTab(view.groups, view.winners)} />
         </div>
       ) : null}
     </main>

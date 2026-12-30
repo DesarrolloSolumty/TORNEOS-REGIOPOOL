@@ -71,7 +71,7 @@ export function TvWall({
     <div className="grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_minmax(11rem,17rem)] grid-rows-[minmax(0,1fr)_auto_auto] gap-2 overflow-hidden">
       <section data-section="curso" className="flex min-h-0 min-w-0 flex-col overflow-hidden">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-display text-xl font-semibold sm:text-2xl">En curso</h2>
+          <h2 className="font-display text-xl font-semibold sm:text-2xl">Mesas en vivo</h2>
           {pages > 1 ? (
             <p className="text-sm text-muted">
               {current + 1} / {pages}
@@ -98,17 +98,17 @@ export function TvWall({
         </div>
       </section>
       <section data-section="listos" className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-        <h2 className="font-display text-xl font-semibold">Listos</h2>
+        <h2 className="font-display text-xl font-semibold">Siguientes en fila</h2>
         <div className="mt-2 min-h-0 flex-1 space-y-2 overflow-auto pr-1">
           {ready.length === 0 ? <p className="text-sm text-muted">Nadie en espera.</p> : null}
-          {ready.map((match) => (
-            <article key={match.matchKey} className="rounded-2xl border border-gold/40 bg-card p-2">
+          {ready.map((match, index) => (
+            <article key={match.matchKey} className="rp-match rp-match-ready rounded-2xl p-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-display text-lg font-semibold">{match.label}</p>
                   <p className="truncate text-sm">{match.players.map((player) => player.name).join(" · ")}</p>
-                  {match.tableNumber ? <p className="text-xs text-muted">Mesa {match.tableNumber}</p> : null}
                 </div>
+                <span className="shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-gold">#{index + 1} en fila</span>
               </div>
             </article>
           ))}

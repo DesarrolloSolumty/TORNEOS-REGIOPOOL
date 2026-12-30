@@ -56,4 +56,22 @@ describe("reproducción del canto", () => {
     });
     expect(speak).toHaveBeenCalledTimes(2);
   });
+
+  it("si solo falla la repetición, no vuelve a cantar con la voz del navegador", async () => {
+    const blob = new Blob([new Uint8Array(2048)], { type: "audio/mpeg" });
+    const speak = vi.fn(async () => undefined);
+    let plays = 0;
+    await playQueuedAnnouncement("Siguiente partida", true, {
+      fetchAudio: async () => blob,
+      playChime: async () => undefined,
+      playBlob: async () => {
+        plays += 1;
+        if (plays === 2) throw new Error("corte");
+      },
+      speak,
+      pause: async () => undefined,
+    });
+    expect(plays).toBe(2);
+    expect(speak).not.toHaveBeenCalled();
+  });
 });

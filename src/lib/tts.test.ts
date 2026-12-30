@@ -36,6 +36,16 @@ describe("voz del servidor", () => {
     expect(ttsCacheSize().entries).toBe(1);
   });
 
+  it("reintenta una vez si la primera síntesis falla", async () => {
+    const synthesize = vi.fn(async () => {
+      if (synthesize.mock.calls.length === 1) throw new Error("corte");
+      return Buffer.alloc(2048, 3);
+    });
+    const audio = await audioForText("reintento", synthesize);
+    expect(audio.byteLength).toBe(2048);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+  });
+
   it("corta si la síntesis tarda demasiado", async () => {
     const synthesize = () => new Promise<Buffer>(() => undefined);
     await expect(audioForText("lento", synthesize, 20)).rejects.toBeInstanceOf(TtsTimeoutError);

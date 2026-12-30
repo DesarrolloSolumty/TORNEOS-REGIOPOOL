@@ -15,12 +15,12 @@ export default async function TournamentLayout({
   const { id } = await params;
   const tournament = await prisma.tournament.findUnique({
     where: { id },
-    select: { id: true, name: true, modality: true, revision: true },
+    select: { id: true, name: true, modality: true, revision: true, mode: true },
   });
   if (!tournament) notFound();
 
   return (
-    <TournamentFrame id={tournament.id} name={tournament.name} modality={modalityLabel(tournament.modality)}>
+    <TournamentFrame id={tournament.id} name={tournament.name} modality={modalityLabel(tournament.modality)} express={tournament.mode === "express"}>
       <LiveRefresh tournamentId={tournament.id} revision={tournament.revision} />
       <QrOverlay />
       {children}

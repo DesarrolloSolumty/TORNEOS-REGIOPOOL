@@ -12,6 +12,10 @@ import {
   deleteTournament,
   pauseTimer,
   removePlayer,
+  recallMatch,
+  saveExpressRoster,
+  undoLastExpressResult,
+  returnMatchToQueue,
   saveResult,
   setBracketSize,
   setResetFinal,
@@ -68,7 +72,14 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
   }
   const bracketSize = Number(text(formData, "bracketSize"));
   const resetFinal = formData.get("resetFinal") === "on";
-  const format = text(formData, "format") === "groups_knockout" ? "groups_knockout" : "double_elimination";
+  const mode = text(formData, "mode") === "express" ? "express" : "full";
+  const requestedFormat = text(formData, "format");
+  const format =
+    requestedFormat === "groups_knockout"
+      ? "groups_knockout"
+      : requestedFormat === "single_elimination"
+        ? "single_elimination"
+        : "double_elimination";
   let raceToKnockout: number | null = null;
   try {
     raceToKnockout = parseOptionalRace(text(formData, "raceToKnockout"), "La carrera de eliminación directa");
@@ -81,26 +92,29 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
   const emailNotificationsEnabled = formData.get("emailNotificationsEnabled") === "on";
   const preAlertGamesRemaining = Number(text(formData, "preAlertGamesRemaining") || "1");
   if (![0, 1, 2].includes(preAlertGamesRemaining)) return { ok: false, message: "El pre-aviso tiene que ser 0, 1 o 2 juegos." };
+  if (mode === "express" && tableCount == null) return { ok: false, message: "Pon cuántas mesas hay." };
   if (tableCount != null && (!Number.isInteger(tableCount) || tableCount < 1 || tableCount > 32)) {
     return { ok: false, message: "Las mesas tienen que ser de 1 a 32." };
   }
   if (name.length < 2) return { ok: false, message: "Ponle nombre al torneo." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Elige la fecha." };
-  if (!MODALITIES.some((item) => item.id === modality)) return { ok: false, message: "Elige la modalidad." };
+  const expressDate = date || new Date().toISOString().slice(0, 10);
+  if (mode !== "express" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Elige la fecha." };
+  if (mode !== "express" && !MODALITIES.some((item) => item.id === modality)) return { ok: false, message: "Elige la modalidad." };
   if (!Number.isInteger(raceTo) || raceTo < 1 || raceTo > 99) return { ok: false, message: "La carrera tiene que ser de 1 a 99." };
   let tournament: { id: string };
   try {
     tournament = await createTournament({
       name,
-      date,
+      date: mode === "express" ? expressDate : date,
       venue,
-      modality: modality as ModalityId,
+      modality: (mode === "express" ? "bola8" : modality) as ModalityId,
+      mode,
       raceTo,
       losersRaceTo,
       finalRaceTo,
       tableCount,
-      autoAssignTables,
-      emailNotificationsEnabled,
+      autoAssignTables: mode === "express" ? true : autoAssignTables,
+      emailNotificationsEnabled: mode === "express" ? false : emailNotificationsEnabled,
       preAlertGamesRemaining,
       bracketSize,
       resetFinal,
@@ -113,6 +127,31 @@ export async function createTournamentAction(_prev: ActionState, formData: FormD
   }
   refresh();
   redirect(`/torneos/${tournament.id}/jugadores`);
+}
+
+export async function saveExpressRosterAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await assertAdmin();
+  const tournamentId = text(formData, "tournamentId");
+  const size = Number(text(formData, "size"));
+  const names = Array.from({ length: size }, (_, index) => text(formData, `name${index + 1}`));
+  try {
+    await saveExpressRoster(tournamentId, names);
+    refresh(tournamentId);
+    return { ok: true, message: "Lista guardada." };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function undoExpressAction(formData: FormData) {
+  await assertAdmin();
+  const tournamentId = text(formData, "tournamentId");
+  try {
+    await undoLastExpressResult(tournamentId);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "No se pudo deshacer.")}`);
+  }
+  refresh(tournamentId);
 }
 
 export async function addPlayerAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -231,6 +270,34 @@ export async function setTableAction(formData: FormData) {
   revalidatePath(`/torneos/${tournamentId}/partidos/${text(formData, "matchKey")}`);
 }
 
+export async function recallMatchAction(formData: FormData) {
+  await assertAdmin();
+  const tournamentId = text(formData, "tournamentId");
+  const matchKey = text(formData, "matchKey");
+  try {
+    await recallMatch(tournamentId, matchKey);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+  refresh(tournamentId);
+  revalidatePath(`/torneos/${tournamentId}/partidos/${matchKey}`);
+  revalidatePath(`/torneos/${tournamentId}/pantalla`);
+}
+
+export async function returnMatchAction(formData: FormData) {
+  await assertAdmin();
+  const tournamentId = text(formData, "tournamentId");
+  const matchKey = text(formData, "matchKey");
+  try {
+    await returnMatchToQueue(tournamentId, matchKey);
+  } catch (error) {
+    redirect(`/torneos/${tournamentId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Error")}`);
+  }
+  refresh(tournamentId);
+  revalidatePath(`/torneos/${tournamentId}/partidos/${matchKey}`);
+  revalidatePath(`/torneos/${tournamentId}/pantalla`);
+}
+
 export async function startTimerAction(formData: FormData) {
   await assertAdmin();
 
@@ -333,6 +400,13 @@ export async function updateDetailsAction(formData: FormData) {
     })(),
     autoAssignTables: formData.get("autoAssignTables") === "on",
     emailNotificationsEnabled: formData.get("emailNotificationsEnabled") === "on",
+    noShowToleranceMin: (() => {
+      const value = Number(text(formData, "noShowToleranceMin") || "5");
+      if (!Number.isInteger(value) || value < 1 || value > 30) {
+        redirect(`${back}?error=${encodeURIComponent("La tolerancia tiene que ser de 1 a 30 minutos.")}`);
+      }
+      return value;
+    })(),
     preAlertGamesRemaining: (() => {
       const value = Number(text(formData, "preAlertGamesRemaining") || "1");
       if (![0, 1, 2].includes(value)) {

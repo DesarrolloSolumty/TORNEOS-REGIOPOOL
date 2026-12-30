@@ -7,6 +7,7 @@ import { FullSheet } from "@/components/full-sheet";
 import { MatchCard } from "@/components/match-cards";
 import { StandingsList } from "@/components/standings-panel";
 import { cx } from "@/lib/cx";
+import { defaultGroupsTab } from "@/lib/bracket-view";
 import { prisma } from "@/lib/db";
 import { presentTournament } from "@/lib/present";
 
@@ -40,6 +41,19 @@ export default async function BracketPage({
     );
   }
 
+  if (view.bundle.tournament.format === "single_elimination") {
+    return (
+      <main className="space-y-4">
+        <AutoRefresh />
+        <header>
+          <h1 className="font-display text-4xl font-semibold">Eliminación directa</h1>
+          <p className="text-sm text-muted">El número de la tómbola arma el cuadro. Un hueco es Pase.</p>
+        </header>
+        <BracketBoard rounds={view.winners} initialZoom={view.bundle.def.size >= 32 ? 0.55 : 0.8} />
+      </main>
+    );
+  }
+
   if (view.bundle.tournament.format === "groups_knockout") {
     return (
       <main className="space-y-4">
@@ -48,7 +62,12 @@ export default async function BracketPage({
           <h1 className="font-display text-4xl font-semibold">Grupos y eliminación</h1>
           <p className="text-sm text-muted">Cada grupo juega 5 partidos. Pasan el 1° y el 2° al cuadro de eliminación directa.</p>
         </header>
-        <GroupsBoard groups={view.groups} knockout={view.winners} zoom={view.bundle.def.size >= 64 ? 0.4 : 0.62} />
+        <GroupsBoard
+          groups={view.groups}
+          knockout={view.winners}
+          zoom={view.bundle.def.size >= 64 ? 0.4 : 0.62}
+          initialTab={defaultGroupsTab(view.groups, view.winners)}
+        />
       </main>
     );
   }

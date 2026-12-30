@@ -22,8 +22,10 @@ model Tournament {
   emailNotificationsEnabled Boolean @default(true)
   preAlertGamesRemaining Int @default(1)
   format           String   @default("double_elimination")
+  mode             String   @default("full")
   raceToGroups     Int?
   raceToKnockout   Int?
+  noShowToleranceMin Int @default(5)
   bracketSize      Int
   resetFinal       Boolean  @default(false)
   resetTriggered   Boolean  @default(false)
@@ -88,6 +90,10 @@ model Match {
   timerRunning       Boolean    @default(false)
   durationMs         Int?
   finishedAt         DateTime?
+  tableAssignedAt    DateTime?
+  queuedAt           DateTime?
+  announceNonce      Int       @default(0)
+  recalledAt         DateTime?
 
   @@unique([tournamentId, matchKey])
   @@index([tournamentId])

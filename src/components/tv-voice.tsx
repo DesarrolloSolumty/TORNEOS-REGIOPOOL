@@ -1,7 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { buildMatchAnnouncement, detectNewAnnouncements, pickSpanishVoice, snapshotLiveMatches, type AnnounceMatch } from "@/lib/announce";
+import {
+  announcementClaimKey,
+  buildMatchAnnouncement,
+  claimVoiceSlot,
+  detectNewAnnouncements,
+  detectRecallAnnouncements,
+  pickSpanishVoice,
+  snapshotAnnounceNonces,
+  snapshotLiveMatches,
+  textAlreadyQueued,
+  type AnnounceMatch,
+} from "@/lib/announce";
 import { fetchAnnouncementAudio, playAudioBlob, playQueuedAnnouncement } from "@/lib/announce-playback";
 import type { MatchCardView } from "@/lib/view";
 
@@ -100,6 +111,10 @@ export function useTvVoice(live: MatchCardView[]) {
   const unlockedRef = useRef(false);
   const audioRef = useRef<AudioContext | null>(null);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const announced = useRef(new Set<string>());
+  const previousNonces = useRef<Record<string, number> | null>(null);
+  const speakingRef = useRef<string | null>(null);
+  const manualAt = useRef(0);
 
   useEffect(() => {
     repeatRef.current = repeat;
@@ -158,6 +173,7 @@ export function useTvVoice(live: MatchCardView[]) {
     while (queue.current.length > 0) {
       const item = queue.current.shift();
       if (!item) break;
+      speakingRef.current = item.text;
       setSpeaking(item.text);
       await playQueuedAnnouncement(item.text, repeatRef.current, {
         fetchAudio: (text) => fetchAnnouncementAudio(text),
@@ -172,12 +188,19 @@ export function useTvVoice(live: MatchCardView[]) {
       });
       await wait(700);
     }
+    speakingRef.current = null;
     setSpeaking(null);
     pumping.current = false;
   }
 
-  function enqueue(text: string) {
+  function enqueue(text: string, manual = false, allowRepeatText = false) {
     if (!unlockedRef.current || !audioSupported()) return;
+    if (!allowRepeatText && textAlreadyQueued(text, speakingRef.current, queue.current.map((item) => item.text))) return;
+    if (manual) {
+      const now = Date.now();
+      if (now - manualAt.current < 800) return;
+      manualAt.current = now;
+    }
     queue.current.push({ text });
     void pump();
   }
@@ -190,12 +213,31 @@ export function useTvVoice(live: MatchCardView[]) {
     const matches = live as AnnounceMatch[];
     if (previous.current == null) {
       previous.current = snapshotLiveMatches(matches);
+      previousNonces.current = snapshotAnnounceNonces(live);
       return;
     }
     const fresh = detectNewAnnouncements(previous.current, matches);
     previous.current = snapshotLiveMatches(matches);
+    if (previousNonces.current == null) {
+      previousNonces.current = snapshotAnnounceNonces(live);
+      if (!unlockedRef.current) return;
+    }
+    const recalls = detectRecallAnnouncements(previousNonces.current, live);
+    previousNonces.current = snapshotAnnounceNonces(live);
     if (!unlockedRef.current) return;
-    for (const match of fresh) enqueueRef.current(buildMatchAnnouncement(match));
+    const recalledKeys = new Set(recalls.map((match) => match.matchKey));
+    const pending = live.filter((match) => fresh.some((item) => item.matchKey === match.matchKey) || recalledKeys.has(match.matchKey));
+    for (const match of pending) {
+      const claim = announcementClaimKey(match.matchKey, match.tableNumber, match.announceNonce);
+      if (announced.current.has(claim)) continue;
+      try {
+        if (!claimVoiceSlot(window.localStorage, claim, Date.now())) continue;
+      } catch {
+        // Si no hay almacenamiento, esta pestaña sí puede cantar.
+      }
+      announced.current.add(claim);
+      enqueueRef.current(buildMatchAnnouncement(match), false, recalledKeys.has(match.matchKey));
+    }
   }, [live]);
 
   async function toggleVoice() {
@@ -214,14 +256,14 @@ export function useTvVoice(live: MatchCardView[]) {
   async function testVoice() {
     const ok = unlockedRef.current || (await unlock());
     if (!ok) return;
-    enqueue(SAMPLE);
+    enqueue(SAMPLE, true);
   }
 
   function repeatMatch(match: MatchCardView) {
     void (async () => {
       const ok = unlockedRef.current || (await unlock());
       if (!ok) return;
-      enqueue(buildMatchAnnouncement(match));
+      enqueue(buildMatchAnnouncement(match), true);
     })();
   }
 

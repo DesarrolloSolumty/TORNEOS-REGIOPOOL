@@ -270,6 +270,7 @@ export function recordGroupResult(matches: GroupMatch[], key: string, winnerId: 
   const match = matches.find((item) => item.key === key);
   if (!match) throw new Error("No está el partido.");
   if (match.status === "done") throw new Error("Ese partido ya tiene resultado.");
+  if (!match.slot0 || !match.slot1) throw new Error("Aún faltan jugadores en este partido.");
   if (match.slot0 !== winnerId && match.slot1 !== winnerId) throw new Error("El ganador no está en el partido.");
   finish(matches, match, winnerId, false, scores);
   resolveAutos(matches);
@@ -292,7 +293,13 @@ export function replayGroups(
   while (pending.length) {
     const index = pending.findIndex((result) => {
       const match = matches.find((item) => item.key === result.key);
-      return Boolean(match && match.status !== "done" && (match.slot0 === result.winnerId || match.slot1 === result.winnerId));
+      return Boolean(
+        match &&
+          match.status === "ready" &&
+          match.slot0 &&
+          match.slot1 &&
+          (match.slot0 === result.winnerId || match.slot1 === result.winnerId),
+      );
     });
     if (index < 0) throw new Error("Un resultado ya no cuadra con el cuadro.");
     const [result] = pending.splice(index, 1);

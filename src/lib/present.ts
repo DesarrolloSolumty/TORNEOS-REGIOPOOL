@@ -11,11 +11,12 @@ function person(
   waiting = "Por definir",
 ): PersonView {
   if (ref === BYE) {
-    return { name: "Pase", score: null, winner: false, bye: true, pending: false };
+    return { id: null, name: "Pase", score: null, winner: false, bye: true, pending: false };
   }
-  if (!ref) return { name: waiting, score: null, winner: false, bye: false, pending: true };
+  if (!ref) return { id: null, name: waiting, score: null, winner: false, bye: false, pending: true };
   const player = names.get(ref);
   return {
+    id: ref,
     name: player ? displayName(player) : "Jugador",
     score,
     winner: winnerId === ref,
@@ -64,6 +65,11 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
       tournamentName: bundle.tournament.name,
       assignedNotified: Boolean(row?.assignedNotifiedAt),
       preAlertNotified: Boolean(row?.preAlertNotifiedAt),
+      tableAssignedAt: row?.tableAssignedAt?.toISOString() ?? null,
+      announceNonce: row?.announceNonce ?? 0,
+      noShowToleranceMin: bundle.tournament.noShowToleranceMin,
+      score0: row?.score0 ?? null,
+      score1: row?.score1 ?? null,
       contacts: [runtime?.players[0] ?? null, runtime?.players[1] ?? null].map((ref) => {
         const player = ref && ref !== BYE ? bundle.tournament.players.find((item) => item.id === ref) : null;
         return {
@@ -76,8 +82,9 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
   });
 }
 
-function attachScorer(cards: MatchCardView[], rows: Map<string, { scoreToken: string | null }>) {
+function attachScorer(cards: MatchCardView[], rows: Map<string, { scoreToken: string | null }>, hide: boolean) {
   for (const card of cards) {
+    if (hide) continue;
     if (card.status !== "live" && card.status !== "ready") continue;
     const token = rows.get(card.matchKey)?.scoreToken;
     if (!token) continue;
@@ -169,6 +176,7 @@ export async function presentTournament(tournamentId: string) {
   attachScorer(
     [...all, ...winners.flatMap((round) => round.matches), ...losers.flatMap((round) => round.matches), ...grand, ...groups.flatMap((group) => group.matches)],
     tokenRows,
+    bundle.tournament.mode === "express",
   );
 
   const timed = all.filter((match) => match.status === "done" && match.durationMs != null);

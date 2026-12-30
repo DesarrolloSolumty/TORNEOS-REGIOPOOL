@@ -18,6 +18,7 @@ export default async function VivoPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const bundle = await loadBundle(id);
   if (!bundle) notFound();
+  if (bundle.tournament.mode === "express") notFound();
   const names = new Map(bundle.tournament.players.map((player) => [player.id, displayName(player)]));
   const waiting = new Map(
     bundle.tournament.format === "groups_knockout"
@@ -42,6 +43,8 @@ export default async function VivoPage({ params }: { params: Promise<{ id: strin
       name0: nameOf(match.slot0PlayerId, match.slot0Bye, waiting.get(match.matchKey)?.[0]),
       name1: nameOf(match.slot1PlayerId, match.slot1Bye, waiting.get(match.matchKey)?.[1]),
       status: match.status,
+      winner0: match.status === "done" && Boolean(match.winnerId) && match.winnerId === match.slot0PlayerId,
+      winner1: match.status === "done" && Boolean(match.winnerId) && match.winnerId === match.slot1PlayerId,
       side: match.side,
       roundIndex: match.roundIndex,
       groupCode: match.groupCode,
@@ -103,6 +106,7 @@ export default async function VivoPage({ params }: { params: Promise<{ id: strin
       done={rows.filter((row) => row.status === "done")}
       rounds={rounds}
       standings={standings}
+      format={bundle.tournament.format}
     />
   );
 }

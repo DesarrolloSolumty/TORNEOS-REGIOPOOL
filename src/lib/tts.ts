@@ -89,7 +89,7 @@ export async function audioForText(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const audio = await Promise.race([
-      synthesize(text),
+      synthesizeOnceOrRetry(text, synthesize),
       new Promise<Buffer>((_, reject) => {
         timer = setTimeout(() => reject(new TtsTimeoutError()), timeoutMs);
       }),
@@ -98,5 +98,13 @@ export async function audioForText(
     return audio;
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+async function synthesizeOnceOrRetry(text: string, synthesize: (text: string) => Promise<Buffer>) {
+  try {
+    return await synthesize(text);
+  } catch {
+    return await synthesize(text);
   }
 }
