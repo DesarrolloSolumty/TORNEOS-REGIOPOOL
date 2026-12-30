@@ -525,7 +525,6 @@ export async function updateTournamentDetails(
     preAlertGamesRemaining: number;
     raceToGroups?: number | null;
     raceToKnockout?: number | null;
-    noShowToleranceMin?: number;
   },
 ) {
   await prisma.tournament.update({ where: { id: tournamentId }, data: input });

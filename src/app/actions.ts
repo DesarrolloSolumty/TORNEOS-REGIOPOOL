@@ -400,13 +400,6 @@ export async function updateDetailsAction(formData: FormData) {
     })(),
     autoAssignTables: formData.get("autoAssignTables") === "on",
     emailNotificationsEnabled: formData.get("emailNotificationsEnabled") === "on",
-    noShowToleranceMin: (() => {
-      const value = Number(text(formData, "noShowToleranceMin") || "5");
-      if (!Number.isInteger(value) || value < 1 || value > 30) {
-        redirect(`${back}?error=${encodeURIComponent("La tolerancia tiene que ser de 1 a 30 minutos.")}`);
-      }
-      return value;
-    })(),
     preAlertGamesRemaining: (() => {
       const value = Number(text(formData, "preAlertGamesRemaining") || "1");
       if (![0, 1, 2].includes(value)) {

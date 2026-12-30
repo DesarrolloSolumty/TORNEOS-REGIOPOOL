@@ -93,10 +93,6 @@ export default async function DatosPage({
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="finalRaceTo" min={1} max={99} defaultValue={tournament.finalRaceTo ?? ""} placeholder="Igual que ganadores" />
           </label>
           <label className="text-sm font-semibold">
-            Tolerancia si no llegan (minutos)
-            <input className={`${inputClass} mt-1 font-normal`} type="number" name="noShowToleranceMin" min={1} max={30} defaultValue={tournament.noShowToleranceMin} />
-          </label>
-          <label className="text-sm font-semibold">
             Mesas disponibles
             <input className={`${inputClass} mt-1 font-normal`} type="number" name="tableCount" min={1} max={32} defaultValue={tournament.tableCount ?? ""} placeholder="Manual" />
           </label>

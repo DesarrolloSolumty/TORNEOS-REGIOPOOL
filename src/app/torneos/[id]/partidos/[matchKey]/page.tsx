@@ -6,7 +6,6 @@ import { pauseTimerAction, setTableAction, startTimerAction } from "@/app/action
 import { LiveClock } from "@/components/live-clock";
 import { ScorePad } from "@/components/score-pad";
 import { TableActions } from "@/components/table-actions";
-import { ToleranceClock } from "@/components/tolerance-clock";
 import { formatClock, displayName } from "@/lib/bracket/format";
 import { BYE } from "@/lib/bracket/types";
 import { scorerUrl } from "@/lib/lan";
@@ -93,13 +92,6 @@ export default async function MatchPage({
               {row.timerRunning ? "Corriendo" : row.status === "live" ? "En pausa" : row.status === "done" ? "Terminado" : "Sin empezar"}
               {row.tableNumber ? ` · Mesa ${row.tableNumber}` : ""}
             </p>
-            <ToleranceClock
-              live={row.status === "live"}
-              tableAssignedAt={row.tableAssignedAt?.toISOString() ?? null}
-              minutes={bundle.tournament.noShowToleranceMin}
-              score0={row.score0}
-              score1={row.score1}
-            />
             {row.status === "live" ? <TableActions tournamentId={id} matchKey={matchKey} /> : null}
           </div>
           {playable && row.status !== "done" ? (

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { LiveClock } from "@/components/live-clock";
 import { TableActions } from "@/components/table-actions";
-import { ToleranceClock } from "@/components/tolerance-clock";
 import { ShareMatch } from "@/components/share-match";
 import { formatClock } from "@/lib/bracket/format";
 import { cx } from "@/lib/cx";
@@ -46,13 +45,6 @@ export function MatchCard({
         <div className="min-w-0">
           <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-felt">{match.columnLabel}</p>
           <h3 className={cx("truncate font-display font-semibold", fitCell ? "text-[clamp(1rem,2.4vh,1.7rem)]" : large ? "text-3xl" : "text-xl")}>{match.label}</h3>
-          <ToleranceClock
-            live={live}
-            tableAssignedAt={match.tableAssignedAt}
-            minutes={match.noShowToleranceMin}
-            score0={match.score0}
-            score1={match.score1}
-          />
           {live && match.tableNumber ? (
             <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-felt px-2.5 py-0.5 text-xs font-semibold text-white">
               <span className="rp-pulse size-1.5 rounded-full bg-white" />

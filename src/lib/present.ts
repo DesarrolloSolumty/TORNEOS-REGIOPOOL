@@ -67,7 +67,6 @@ function cardsFor(bundle: TournamentBundle, ids: string[]): MatchCardView[] {
       preAlertNotified: Boolean(row?.preAlertNotifiedAt),
       tableAssignedAt: row?.tableAssignedAt?.toISOString() ?? null,
       announceNonce: row?.announceNonce ?? 0,
-      noShowToleranceMin: bundle.tournament.noShowToleranceMin,
       score0: row?.score0 ?? null,
       score1: row?.score1 ?? null,
       contacts: [runtime?.players[0] ?? null, runtime?.players[1] ?? null].map((ref) => {

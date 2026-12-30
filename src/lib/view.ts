@@ -37,7 +37,6 @@ export interface MatchCardView {
   preAlertNotified: boolean;
   tableAssignedAt: string | null;
   announceNonce: number;
-  noShowToleranceMin: number;
   score0: number | null;
   score1: number | null;
 }

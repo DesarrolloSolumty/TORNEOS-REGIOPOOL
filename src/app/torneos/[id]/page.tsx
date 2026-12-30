@@ -79,7 +79,6 @@ export default async function DashboardPage({
           live={view.live}
           ready={view.ready}
           raceFor={raceFor}
-          toleranceMin={tournament.noShowToleranceMin}
           canUndo={canUndo}
         />
       </main>

@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { saveResultAction, undoExpressAction } from "@/app/actions";
 import { TableActions } from "@/components/table-actions";
-import { ToleranceClock } from "@/components/tolerance-clock";
 import { inferExpressWinner } from "@/lib/express";
 import type { MatchCardView } from "@/lib/view";
 
@@ -107,14 +106,12 @@ export function ExpressBoard({
   live,
   ready,
   raceFor,
-  toleranceMin,
   canUndo,
 }: {
   tournamentId: string;
   live: MatchCardView[];
   ready: MatchCardView[];
   raceFor: Record<string, number>;
-  toleranceMin: number;
   canUndo: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -128,9 +125,6 @@ export function ExpressBoard({
               <p className="text-xs font-semibold uppercase tracking-wide text-felt">Mesa {match.tableNumber}</p>
               <p className="mt-1 font-display text-3xl font-semibold">{match.players[0]?.name ?? "—"}</p>
               <p className="font-display text-3xl font-semibold">{match.players[1]?.name ?? "—"}</p>
-              <div className="mt-2">
-                <ToleranceClock tableAssignedAt={match.tableAssignedAt} minutes={toleranceMin} score0={match.score0} score1={match.score1} live />
-              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <TableActions tournamentId={tournamentId} matchKey={match.matchKey} />
               </div>
